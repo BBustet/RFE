@@ -75,3 +75,11 @@ dialog{max-height:90dvh;overflow:auto}
 /* Keep the number steady while the short moving prompts appear and disappear. */
 .reveal:not(.countdown):not(.pause):not(.milestone):not(.bonus):not(.won):not(.finish):not(.blackout) #message{min-height:1.13em;font-size:clamp(20px,4.2vmin,58px);color:var(--navy)}
 @media(prefers-reduced-motion:reduce){.reveal.pause{animation:none!important}.reveal.won:after{display:none}}
+
+/* Vertical, rolling digit reels: neighboring digits fade toward the edges. */
+#number.wheel-number{display:inline-flex;align-items:center;justify-content:center;gap:.015em;font-size:clamp(90px,31vmin,470px);letter-spacing:0;padding:0;line-height:1;height:1.55em;white-space:nowrap;overflow:hidden;font-variant-numeric:tabular-nums}
+.digit-wheel{display:block;position:relative;width:.59em;height:1.55em;overflow:hidden;mask-image:linear-gradient(to bottom,transparent 0%,rgba(0,0,0,.22) 10%,#000 21%,#000 79%,rgba(0,0,0,.22) 90%,transparent 100%);-webkit-mask-image:linear-gradient(to bottom,transparent 0%,rgba(0,0,0,.22) 10%,#000 21%,#000 79%,rgba(0,0,0,.22) 90%,transparent 100%)}
+.digit-track{position:absolute;inset:0 auto auto 0;width:100%;display:flex;flex-direction:column;transition:transform .14s cubic-bezier(.16,.62,.34,1);will-change:transform}
+.digit-row{display:flex;align-items:center;justify-content:center;width:100%;height:1em;flex:none;line-height:1;color:inherit}
+@media(max-aspect-ratio:4/5){.reveal:not(.countdown) #number.wheel-number{font-size:27vmin}}
+@media(prefers-reduced-motion:reduce){.digit-track{transition:none!important}}

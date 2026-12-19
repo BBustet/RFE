@@ -28,7 +28,7 @@ function musicNote(bus,freq,duration,volume,type="sine",attack=.04,cutoff=1200,s
 }
 function suspenseTick(){
  if(!sound||!musicBus||!ctx||ctx.state!=="running")return;
- const count=Math.max(0,Number(number.textContent)||0),intensity=state==="bonus"?.92:Math.min(count/99,1);
+ const count=Math.max(0,displayedNumber||0),intensity=state==="bonus"?.92:Math.min(count/99,1);
  const step=musicStep++,beat=step%8,bar=Math.floor(step/8)%4;
  const root=[73.42,73.42,69.30,73.42][bar],upper=[146.83,155.56,146.83,207.65][bar];
  // Deep, emphatic pulse, with longer low sustained orchestral-style tones on downbeats.
@@ -98,8 +98,48 @@ function heartbeat(){tone(58,.18,.26,"sine");tone(48,.17,.19,"sine",.2)}
 function stopHeart(){clearInterval(heartTimer);heartTimer=0}
 function startHeart(){stopHeart();heartbeat();heartTimer=setInterval(heartbeat,1120)}
 function victorySound(){if(playSong())return;[261.63,329.63,392,523.25].forEach((f,i)=>tone(f,.32,.11,"triangle",i*.13));[392,523.25,659.25].forEach(f=>tone(f,.75,.055,"triangle",.65))}
+// Odometer-style digit wheels. Each place advances independently, including 9 -> 0.
+let displayedNumber=0, wheels=new Map();
+const wheelRows=130, wheelInset=.275;
+function positionWheel(w,index,instant=false){
+ const track=w.track;
+ if(instant)track.style.transition="none";
+ track.style.transform="translate3d(0,"+(wheelInset-index)+"em,0)";
+ if(instant){void track.offsetHeight;track.style.transition=""}
+ w.index=index;
+}
+function makeWheel(place,digit,quotient){
+ const el=document.createElement("span"),track=document.createElement("span");
+ el.className="digit-wheel";el.setAttribute("aria-hidden","true");track.className="digit-track";
+ const frag=document.createDocumentFragment();
+ for(let i=0;i<wheelRows;i++){const row=document.createElement("span");row.className="digit-row";row.textContent=i%10;frag.appendChild(row)}
+ track.appendChild(frag);el.appendChild(track);
+ const w={el,track,index:10+digit,quotient};positionWheel(w,10+digit,true);wheels.set(place,w);return w;
+}
+function renderNumber(num,mode="wheel",animate=true){
+ num=Math.max(0,Math.floor(num));displayedNumber=num;
+ number.setAttribute("aria-label",String(num));
+ if(mode==="plain"){wheels.clear();number.classList.remove("wheel-number");number.textContent=String(num);return}
+ if(!number.classList.contains("wheel-number")){number.textContent="";number.classList.add("wheel-number");wheels.clear()}
+ const places=String(num).length;
+ for(const [place,w] of wheels)if(place>=places){w.el.remove();wheels.delete(place)}
+ for(let place=places-1;place>=0;place--){
+  const quotient=Math.floor(num/10**place),digit=quotient%10;
+  let w=wheels.get(place);
+  if(!w){w=makeWheel(place,digit,quotient);const next=wheels.get(place-1);if(next)number.insertBefore(w.el,next.el);else number.appendChild(w.el);continue}
+  if(quotient===w.quotient)continue;
+  const delta=quotient-w.quotient;
+  if(!animate||delta<0||matchMedia("(prefers-reduced-motion:reduce)").matches){positionWheel(w,10+digit,true)}
+  else{
+   const advance=delta>10?(delta%10||10):delta;
+   if(w.index+advance>=wheelRows-2)positionWheel(w,10+(w.index%10),true);
+   positionWheel(w,w.index+advance);
+  }
+  w.quotient=quotient;
+ }
+}
 function updateCount(num,final=false){
- number.textContent=num;
+ renderNumber(num,"wheel",state==="counting"||state==="bonus");
  // Additional prompts are tied to the moving count, not to a timer or pause.
  if(state==="counting"&&!reveal.className.includes("milestone")){
   const hint=num>=94&&num<=98?"Entscheidungsmoment!":num>=60&&num<=70?"Jetzt gibt es kein Zurück mehr …":num>=20&&num<=35?"Das Ziel rückt näher!":"";
@@ -115,7 +155,7 @@ function updateCount(num,final=false){
 function setScene(style,num,top,headline,bottom=""){
  reveal.className="scene reveal "+style;
  gauge.hidden=style==="countdown";
- if(style==="countdown"){number.textContent=num}else{updateCount(num,style==="won"||style==="finish"||style==="bonus")}
+ if(style==="countdown"){renderNumber(num,"plain",false)}else{updateCount(num,style==="won"||style==="finish"||style==="bonus")}
  eyebrow.textContent=top;message.textContent=headline;footer.textContent=bottom;
 }
 function showSettings(){if(state!=="teaser"||dialog.open)return;targetInput.value=liveTarget??"";soundInput.checked=sound;dialog.showModal();targetInput.focus()}
