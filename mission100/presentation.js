@@ -153,11 +153,9 @@ async function countUp(id){
  for(let n=near+1;n<=end;n++){if(id!==runId)return;await sleep(430+(n-near)*175);if(id!==runId)return;updateCount(n)}
  if(id!==runId)return;stopRoll();state="pause";setScene("pause",end,"Passive Mitglieder","Haben wir es geschafft?");startHeart();
 }
-async function finale(){
+function finale(){
  if(state!=="pause")return;stopHeart();const won=target>=100;
  if(won){
-  const id=runId;state="revealPending";reveal.className="scene reveal blackout";
-  await sleep(550);if(id!==runId)return;
   state=target>100?"firstWin":"final";
   setScene("won",100,"Passive Mitglieder","MISSION ERFÜLLT!",target>100?"Wette gewonnen!":"Wette gewonnen! Gemeinsam haben wir es geschafft.");
   victorySound();confetti();
