@@ -100,6 +100,11 @@ function startHeart(){stopHeart();heartbeat();heartTimer=setInterval(heartbeat,1
 function victorySound(){if(playSong())return;[261.63,329.63,392,523.25].forEach((f,i)=>tone(f,.32,.11,"triangle",i*.13));[392,523.25,659.25].forEach(f=>tone(f,.75,.055,"triangle",.65))}
 function updateCount(num,final=false){
  number.textContent=num;
+ // Additional prompts are tied to the moving count, not to a timer or pause.
+ if(state==="counting"&&!reveal.className.includes("milestone")){
+  const hint=num>=94&&num<=98?"Entscheidungsmoment!":num>=60&&num<=70?"Jetzt gibt es kein Zurück mehr …":num>=20&&num<=35?"Das Ziel rückt näher!":"";
+  if(message.textContent!==hint)message.textContent=hint;
+ }
  // Fixed scale until the reveal avoids revealing any information about the final result.
  const max=final?Math.max(120,Math.ceil(num/20)*20):120;
  gaugeTrack.style.setProperty("--fill",100*Math.min(num,max)/max+"%");
@@ -148,9 +153,11 @@ async function countUp(id){
  for(let n=near+1;n<=end;n++){if(id!==runId)return;await sleep(430+(n-near)*175);if(id!==runId)return;updateCount(n)}
  if(id!==runId)return;stopRoll();state="pause";setScene("pause",end,"Passive Mitglieder","Haben wir es geschafft?");startHeart();
 }
-function finale(){
+async function finale(){
  if(state!=="pause")return;stopHeart();const won=target>=100;
  if(won){
+  const id=runId;state="revealPending";reveal.className="scene reveal blackout";
+  await sleep(550);if(id!==runId)return;
   state=target>100?"firstWin":"final";
   setScene("won",100,"Passive Mitglieder","MISSION ERFÜLLT!",target>100?"Wette gewonnen!":"Wette gewonnen! Gemeinsam haben wir es geschafft.");
   victorySound();confetti();

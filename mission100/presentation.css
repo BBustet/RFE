@@ -55,3 +55,23 @@ dialog{max-height:90dvh;overflow:auto}
 .reveal.pause .gauge-fill{animation:bar-heartbeat 1.12s ease-in-out infinite}
 @keyframes bar-heartbeat{0%,34%,100%{opacity:1}12%{opacity:.72}23%{opacity:.88}}
 @media(prefers-reduced-motion:reduce){.reveal.pause .gauge-fill{animation:none!important}}
+
+/* Dark decision moment, then one brief, non-strobing reveal. */
+.reveal.pause{background:#061b30;color:#f4f7fb;animation:nightfall .95s ease-out both}
+@keyframes nightfall{from{background:#dce4ec;color:#082e50}to{background:#061b30;color:#f4f7fb}}
+.reveal.pause:before{border-color:#8194a7}
+.reveal.pause .brand{color:#f4f7fb}.reveal.pause .brand span{color:#a7b5c3}
+.reveal.pause .corner{opacity:.55}
+.reveal.pause #message{background:#123d60;color:#f4f7fb}
+.reveal.pause .gauge-track{background:#283e53;border-color:#7892a6;box-shadow:none}
+.reveal.pause .gauge-fill{background:linear-gradient(90deg,#7e9fbd,#d7e8f5)}
+.reveal.pause .gauge-mark{border-color:#f1f5f9}
+.reveal.pause .gauge-label,.reveal.pause .gauge-zero{color:#e1eaf2}
+.reveal.blackout{background:#000}
+.reveal.blackout:before{border:0}
+.reveal.blackout>*{visibility:hidden}
+.reveal.won:after{content:"";position:absolute;inset:0;pointer-events:none;z-index:5;background:radial-gradient(ellipse at center,#fff 10%,#dce7f1 90%);animation:soft-reveal .48s ease-out forwards}
+@keyframes soft-reveal{0%{opacity:.5}100%{opacity:0}}
+/* Keep the number steady while the short moving prompts appear and disappear. */
+.reveal:not(.countdown):not(.pause):not(.milestone):not(.bonus):not(.won):not(.finish):not(.blackout) #message{min-height:1.13em;font-size:clamp(20px,4.2vmin,58px);color:var(--navy)}
+@media(prefers-reduced-motion:reduce){.reveal.pause{animation:none!important}.reveal.won:after{display:none}}
