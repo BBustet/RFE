@@ -16,12 +16,13 @@ function tone(freq,duration=.12,volume=.075,type="sine",delay=0){
 }
 function drum(){
  if(!sound||!ctx||ctx.state!=="running")return;
- const length=Math.floor(ctx.sampleRate*.115),buffer=ctx.createBuffer(1,length,ctx.sampleRate),samples=buffer.getChannelData(0);
- for(let i=0;i<length;i++)samples[i]=(Math.random()*2-1)*Math.exp(-i/(length*.21));
- const src=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),gain=ctx.createGain();src.buffer=buffer;filter.type="bandpass";filter.frequency.value=1250;filter.Q.value=.7;gain.gain.value=.18;src.connect(filter);filter.connect(gain);gain.connect(ctx.destination);src.start();
+ // A softer, more distant roll: rounded envelope and warm filtering, about 11 dB quieter.
+ const length=Math.floor(ctx.sampleRate*.16),buffer=ctx.createBuffer(1,length,ctx.sampleRate),samples=buffer.getChannelData(0);
+ for(let i=0;i<length;i++){const attack=Math.min(1,i/(length*.12)),decay=Math.exp(-i/(length*.32));samples[i]=(Math.random()*2-1)*attack*decay}
+ const src=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),gain=ctx.createGain();src.buffer=buffer;filter.type="lowpass";filter.frequency.value=850;filter.Q.value=.55;gain.gain.value=.05;src.connect(filter);filter.connect(gain);gain.connect(ctx.destination);src.start();
 }
 function stopRoll(){clearInterval(rollTimer);rollTimer=0}
-function startRoll(){stopRoll();rollTimer=setInterval(drum,88)}
+function startRoll(){stopRoll();rollTimer=setInterval(drum,110)}
 function heartbeat(){tone(58,.18,.26,"sine");tone(48,.17,.19,"sine",.2)}
 function stopHeart(){clearInterval(heartTimer);heartTimer=0}
 function startHeart(){stopHeart();heartbeat();heartTimer=setInterval(heartbeat,1120)}
