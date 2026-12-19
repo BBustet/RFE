@@ -5,7 +5,7 @@
 <title>Mission 100 – RFE</title>
 <link rel="icon" href="../assets/logo.webp">
 <link rel="stylesheet" href="presentation.css?v=3">
-<script src="presentation.js?v=4" defer></script>
+<script src="presentation.js?v=5" defer></script>
 </head>
 <body>
 <main id="stage" aria-label="Mission 100 Präsentation">
@@ -49,7 +49,8 @@
 <p>Nur vor der Präsentation öffnen. Die Endzahl bleibt auf diesem Gerät und wird nicht veröffentlicht.</p>
 <label for="target">Tatsächliche Anzahl passiver Mitglieder</label>
 <input id="target" type="number" inputmode="numeric" min="1" max="9999" step="1" required placeholder="Endzahl eingeben" autocomplete="off">
-<label class="check"><input id="sound" type="checkbox" checked> Soundeffekte aktivieren</label>
+<label class="check"><input id="sound" type="checkbox" checked> Musik und Soundeffekte aktivieren</label>
+<div class="rehearsal-settings"><h2>Siegesmusik</h2><p>Celebration – Kool &amp; The Gang: Wähle eine eigene lokale MP3- oder WAV-Datei. Sie wird nicht auf GitHub hochgeladen.</p><label for="songFile">Audiodatei</label><input id="songFile" type="file" accept="audio/*,.mp3,.wav,.m4a,.ogg"><p id="songStatus" role="status">Keine Musikdatei ausgewählt. Ohne Datei ertönt die bisherige Fanfare.</p><label for="songStart">Refrain beginnt bei (Sekunden)</label><input id="songStart" type="number" min="0" step="0.1" value="0" inputmode="decimal"><label for="songLength">Abspielen für (Sekunden)</label><input id="songLength" type="number" min="1" max="180" step="1" value="25"><div class="actions"><button type="button" id="songPreview">Vorhören</button><button type="button" id="songStop">Stopp</button></div><p>Wenn die Datei bereits nur den Refrain enthält, lasse den Start bei 0.</p></div>
 <div class="actions"><button type="button" id="fullscreen">Vollbild</button><button type="submit" class="primary">Übernehmen</button></div>
 <div class="rehearsal-settings"><h2>Generalprobe</h2>
 <p>Eine fiktive Zahl verwenden. Das echte Ergebnis bleibt unverändert.</p>

@@ -3,7 +3,7 @@ const $=id=>document.getElementById(id);
 const teaser=$("teaser"),reveal=$("reveal"),dialog=$("settings"),targetInput=$("target"),soundInput=$("sound");
 const number=$("number"),eyebrow=$("eyebrow"),message=$("message"),footer=$("footer"),canvas=$("confetti");
 const gauge=$("gauge"),gaugeTrack=$("gaugeTrack");
-let state="teaser",target=null,liveTarget=null,rehearsal=false,sound=true,ctx=null,runId=0,confettiFrame=0,rollTimer=0,heartTimer=0;
+let state="teaser",target=null,liveTarget=null,rehearsal=false,sound=true,ctx=null,runId=0,confettiFrame=0,rollTimer=0,heartTimer=0,musicBus=null,musicStep=0,songBuffer=null,songSource=null,songGain=null,songLoad=0;
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 function audioReady(){
  if(!sound)return;
@@ -14,19 +14,68 @@ function tone(freq,duration=.12,volume=.075,type="sine",delay=0){
  const t=ctx.currentTime+delay,osc=ctx.createOscillator(),gain=ctx.createGain();
  osc.type=type;osc.frequency.value=freq;gain.gain.setValueAtTime(.001,t);gain.gain.exponentialRampToValueAtTime(volume,t+.012);gain.gain.exponentialRampToValueAtTime(.001,t+duration);osc.connect(gain);gain.connect(ctx.destination);osc.start(t);osc.stop(t+duration+.01);
 }
-function drum(){
- if(!sound||!ctx||ctx.state!=="running")return;
- // A softer, more distant roll: rounded envelope and warm filtering, about 11 dB quieter.
- const length=Math.floor(ctx.sampleRate*.16),buffer=ctx.createBuffer(1,length,ctx.sampleRate),samples=buffer.getChannelData(0);
- for(let i=0;i<length;i++){const attack=Math.min(1,i/(length*.12)),decay=Math.exp(-i/(length*.32));samples[i]=(Math.random()*2-1)*attack*decay}
- const src=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),gain=ctx.createGain();src.buffer=buffer;filter.type="lowpass";filter.frequency.value=850;filter.Q.value=.55;gain.gain.value=.05;src.connect(filter);filter.connect(gain);gain.connect(ctx.destination);src.start();
+// Original, quietly pulsing cinematic music; no external audio or downloads.
+const chords=[[73.42,110,146.83,174.61,220],[58.27,87.31,116.54,146.83,174.61],[65.41,98,130.81,155.56,196],[55,82.41,110,146.83,164.81]];
+function musicNote(bus,freq,duration,volume,type="sine",attack=.08){
+ if(!ctx||ctx.state!=="running"||!sound||!bus)return;
+ const t=ctx.currentTime,osc=ctx.createOscillator(),gain=ctx.createGain();osc.type=type;osc.frequency.value=freq;
+ gain.gain.setValueAtTime(.0001,t);gain.gain.exponentialRampToValueAtTime(volume,t+attack);gain.gain.exponentialRampToValueAtTime(.0001,t+duration);
+ osc.connect(gain);gain.connect(bus);osc.start(t);osc.stop(t+duration+.01);
 }
-function stopRoll(){clearInterval(rollTimer);rollTimer=0}
-function startRoll(){stopRoll();rollTimer=setInterval(drum,110)}
+function suspenseTick(){
+ if(!sound||!musicBus||!ctx||ctx.state!=="running")return;
+ const beat=musicStep%8, chord=chords[Math.floor(musicStep/8)%chords.length];musicStep++;
+ if(beat===0){
+  musicNote(musicBus,chord[0],3.7,.11,"sine",.35);
+  chord.slice(2).forEach(f=>musicNote(musicBus,f,3.8,.028,"triangle",.8));
+ }
+ if(beat%2===0)musicNote(musicBus,chord[1],.72,.052,"sine",.11);
+ const sequence=[2,4,3,4,2,3,4,3];
+ musicNote(musicBus,chord[sequence[beat]]*2,.68,beat%2===0?.025:.014,"sine",.075);
+}
+function stopRoll(){
+ clearInterval(rollTimer);rollTimer=0;
+ if(musicBus&&ctx){const bus=musicBus;musicBus=null;try{bus.gain.cancelScheduledValues(ctx.currentTime);bus.gain.setTargetAtTime(.0001,ctx.currentTime,.045);setTimeout(()=>{try{bus.disconnect()}catch{}},250)}catch{}}
+}
+function startRoll(){
+ if(rollTimer)return;
+ if(ctx&&sound){musicBus=ctx.createGain();musicBus.gain.value=.5;musicBus.connect(ctx.destination);}
+ musicStep=0;suspenseTick();rollTimer=setInterval(suspenseTick,480);
+}
+function stopSong(){if(songSource){try{songSource.stop()}catch{}songSource=null}if(songGain){try{songGain.disconnect()}catch{}songGain=null}}
+function playSong(){
+ if(!sound||!ctx||ctx.state!=="running"||!songBuffer)return false;
+ const offset=Number($("songStart").value),length=Number($("songLength").value);
+ if(!Number.isFinite(offset)||offset<0||offset>=songBuffer.duration||!Number.isFinite(length)||length<=0)return false;
+ stopSong();
+ const duration=Math.min(length,songBuffer.duration-offset),source=ctx.createBufferSource(),gain=ctx.createGain(),t=ctx.currentTime;
+ source.buffer=songBuffer;source.connect(gain);gain.connect(ctx.destination);
+ gain.gain.setValueAtTime(.62,t);gain.gain.setValueAtTime(.62,t+Math.max(0,duration-.35));gain.gain.linearRampToValueAtTime(0,t+duration);
+ songSource=source;songGain=gain;
+ source.onended=()=>{if(songSource===source){songSource=null;songGain=null}try{gain.disconnect()}catch{}};
+ source.start(t,offset,duration);return true;
+}
+$("songFile").addEventListener("change",async()=>{
+ const ticket=++songLoad,file=$("songFile").files[0];stopSong();songBuffer=null;
+ if(!file){$("songStatus").textContent="Keine Musikdatei ausgewählt.";return}
+ $("songStatus").textContent="Datei wird geladen …";
+ try{
+  const AC=window.AudioContext||window.webkitAudioContext;if(!AC)throw Error("Audio nicht verfügbar");
+  ctx??=new AC();const decoded=await ctx.decodeAudioData(await file.arrayBuffer());if(ticket!==songLoad)return;
+  songBuffer=decoded;$("songStart").max=Math.max(0,Math.floor(decoded.duration*10-1)/10);
+  $("songStatus").textContent=file.name+" · "+Math.round(decoded.duration)+" Sekunden · bereit";
+ }catch{if(ticket===songLoad)$("songStatus").textContent="Datei konnte nicht gelesen werden. Bitte eine MP3- oder WAV-Datei verwenden."}
+});
+$("songPreview").addEventListener("click",async()=>{
+ sound=soundInput.checked;if(!sound){$("songStatus").textContent="Bitte zuerst Ton aktivieren.";return}
+ audioReady();if(ctx?.state==="suspended")try{await ctx.resume()}catch{}
+ if(!playSong())$("songStatus").textContent="Bitte eine passende Audiodatei und gültige Startposition auswählen.";
+});
+$("songStop").addEventListener("click",stopSong);
 function heartbeat(){tone(58,.18,.26,"sine");tone(48,.17,.19,"sine",.2)}
 function stopHeart(){clearInterval(heartTimer);heartTimer=0}
 function startHeart(){stopHeart();heartbeat();heartTimer=setInterval(heartbeat,1120)}
-function victorySound(){[261.63,329.63,392,523.25].forEach((f,i)=>tone(f,.32,.11,"triangle",i*.13));[392,523.25,659.25].forEach(f=>tone(f,.75,.055,"triangle",.65))}
+function victorySound(){if(playSong())return;[261.63,329.63,392,523.25].forEach((f,i)=>tone(f,.32,.11,"triangle",i*.13));[392,523.25,659.25].forEach(f=>tone(f,.75,.055,"triangle",.65))}
 function updateCount(num,final=false){
  number.textContent=num;
  // Fixed scale until the reveal avoids revealing any information about the final result.
@@ -44,7 +93,7 @@ function setScene(style,num,top,headline,bottom=""){
 }
 function showSettings(){if(state!=="teaser"||dialog.open)return;targetInput.value=liveTarget??"";soundInput.checked=sound;dialog.showModal();targetInput.focus()}
 function configure(n,test){
- target=n;rehearsal=test;if(!test)liveTarget=n;sound=soundInput.checked;
+ stopSong();target=n;rehearsal=test;if(!test)liveTarget=n;sound=soundInput.checked;
  $("rehearsalBadge").hidden=!test;audioReady();dialog.close();document.activeElement?.blur();
 }
 $("settingsForm").addEventListener("submit",e=>{e.preventDefault();const n=Number(targetInput.value);if(!Number.isInteger(n)||n<1||n>9999)return;configure(n,false)});
@@ -69,12 +118,12 @@ async function countUp(id){
  for(const m of milestones){
   if(m.value>end)break;
   await animateCount(current,m.value,m.value===50?3500:m.value===75?2400:2200,id);
-  if(id!==runId)return;current=m.value;stopRoll();setScene("milestone",current,"Passive Mitglieder",m.text);tone(350,.22,.07,"triangle");
+  if(id!==runId)return;current=m.value;setScene("milestone",current,"Passive Mitglieder",m.text);
   await sleep(m.pause);if(id!==runId)return;setScene("",current,"Passive Mitglieder","");startRoll();
  }
  const near=Math.max(current,end-6);if(near>current)await animateCount(current,near,Math.min(3500,Math.max(800,(near-current)*80)),id);
  if(id!==runId)return;
- for(let n=near+1;n<=end;n++){if(id!==runId)return;await sleep(430+(n-near)*175);if(id!==runId)return;updateCount(n);tone(240+(n-near)*35,.1,.05,"triangle")}
+ for(let n=near+1;n<=end;n++){if(id!==runId)return;await sleep(430+(n-near)*175);if(id!==runId)return;updateCount(n)}
  if(id!==runId)return;stopRoll();state="pause";setScene("pause",end,"Passive Mitglieder","Haben wir es geschafft?");startHeart();
 }
 function finale(){
@@ -90,10 +139,10 @@ function finale(){
 }
 async function bonus(){
  if(state!=="firstWin")return;
- state="bonus";const id=runId;clearConfetti();setScene("bonus",100,"Passive Mitglieder","Aber das war noch nicht alles …");
+ state="bonus";const id=runId;stopSong();clearConfetti();setScene("bonus",100,"Passive Mitglieder","Aber das war noch nicht alles …");
  startRoll();await sleep(2400);if(id!==runId)return;
  setScene("",100,"Passive Mitglieder","");
- if(target<=112){for(let n=101;n<=target;n++){await sleep(600);if(id!==runId)return;updateCount(n,true);tone(280+(n-100)*30,.12,.08,"triangle")}}
+ if(target<=112){for(let n=101;n<=target;n++){await sleep(600);if(id!==runId)return;updateCount(n,true)}}
  else {await animateCount(100,target,4000,id,true)}
  if(id!==runId)return;stopRoll();state="final";
  setScene("won",target,"Passive Mitglieder","MISSION ERFÜLLT!","100 % Zusammenhalt.");victorySound();confetti();
@@ -115,7 +164,7 @@ function confetti(){
  if(elapsed<12000&&(state==="final"||state==="firstWin")&&pieces.some(p=>p.y<h+p.s))confettiFrame=requestAnimationFrame(frame);else c.clearRect(0,0,w,h)}
  confettiFrame=requestAnimationFrame(frame);
 }
-function reset(){++runId;stopRoll();stopHeart();clearConfetti();state="teaser";reveal.hidden=true;$("closing").hidden=true;teaser.hidden=false}
+function reset(){++runId;stopRoll();stopHeart();stopSong();clearConfetti();state="teaser";reveal.hidden=true;$("closing").hidden=true;teaser.hidden=false}
 function advance(){audioReady();if(state==="teaser")start();else if(state==="pause")finale();else if(state==="firstWin")bonus();else if(state==="final")closing()}
 document.addEventListener("keydown",e=>{
  if(dialog.open||e.repeat||e.ctrlKey||e.metaKey||e.altKey)return;
@@ -123,7 +172,7 @@ document.addEventListener("keydown",e=>{
  if(key===" "||key==="enter"){e.preventDefault();advance()}
  else if(key==="s"){e.preventDefault();showSettings()}
  else if(key==="f"){e.preventDefault();fullscreen()}
- else if(key==="m"){sound=!sound;if(sound)audioReady()}
+ else if(key==="m"){sound=!sound;if(!sound){stopRoll();stopSong()}else{audioReady();if(state==="counting"||state==="bonus")startRoll()}}
  else if(key==="r"){e.preventDefault();reset()}
 });
 $("stage").addEventListener("click",()=>{if(!dialog.open)advance()});
