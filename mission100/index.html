@@ -20,6 +20,13 @@
 <div id="number" aria-live="off">5</div>
 <p id="message">Es geht los!</p>
 </div>
+<aside class="goal-gauge" id="gauge" aria-label="Mitgliederfortschritt" hidden>
+<div class="gauge-track" id="gaugeTrack" role="progressbar" aria-label="Passive Mitglieder" aria-valuemin="0" aria-valuemax="120" aria-valuenow="0">
+<div class="gauge-fill"></div>
+<div class="gauge-mark"><span class="gauge-label"><strong>100</strong><small>ZIEL</small></span></div>
+</div>
+<span class="gauge-zero" aria-hidden="true">0</span>
+</aside>
 <footer id="footer"></footer>
 <canvas id="confetti" aria-hidden="true"></canvas>
 </section>

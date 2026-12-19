@@ -2,6 +2,7 @@
 const $=id=>document.getElementById(id);
 const teaser=$("teaser"),reveal=$("reveal"),dialog=$("settings"),targetInput=$("target"),soundInput=$("sound");
 const number=$("number"),eyebrow=$("eyebrow"),message=$("message"),footer=$("footer"),canvas=$("confetti");
+const gauge=$("gauge"),gaugeTrack=$("gaugeTrack");
 let state="teaser",target=null,sound=true,ctx=null,runId=0,confettiFrame=0,rollTimer=0;
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 function audioReady(){
@@ -20,8 +21,20 @@ function drum(){
  const src=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),gain=ctx.createGain();src.buffer=buffer;filter.type="bandpass";filter.frequency.value=1250;filter.Q.value=.7;gain.gain.value=.18;src.connect(filter);filter.connect(gain);gain.connect(ctx.destination);src.start();
 }
 function stopRoll(){clearInterval(rollTimer);rollTimer=0}
+function updateCount(num,final=false){
+ number.textContent=num;
+ // Fixed scale until the reveal avoids revealing any information about the final result.
+ const max=final?Math.max(120,Math.ceil(num/20)*20):120;
+ gaugeTrack.style.setProperty("--fill",100*Math.min(num,max)/max+"%");
+ gaugeTrack.style.setProperty("--goal",10000/max+"%");
+ gaugeTrack.setAttribute("aria-valuemax",String(max));
+ gaugeTrack.setAttribute("aria-valuenow",String(num));
+}
 function setScene(style,num,top,headline,bottom=""){
- reveal.className="scene reveal "+style;number.textContent=num;eyebrow.textContent=top;message.textContent=headline;footer.textContent=bottom;
+ reveal.className="scene reveal "+style;
+ gauge.hidden=style==="countdown";
+ if(style==="countdown"){number.textContent=num}else{updateCount(num,style==="won"||style==="finish")}
+ eyebrow.textContent=top;message.textContent=headline;footer.textContent=bottom;
 }
 function showSettings(){if(state!=="teaser"||dialog.open)return;targetInput.value=target??"";soundInput.checked=sound;dialog.showModal();targetInput.focus()}
 $("settingsForm").addEventListener("submit",e=>{e.preventDefault();const n=Number(targetInput.value);if(!Number.isInteger(n)||n<1||n>9999)return;target=n;sound=soundInput.checked;audioReady();dialog.close();document.activeElement?.blur()});
@@ -35,12 +48,12 @@ async function start(){
  await countUp(id);
 }
 async function countUp(id){
- state="counting";const end=target-1;setScene("",0,"Passive Mitglieder","");
+ state="counting";const end=Math.min(99,target-1);setScene("",0,"Passive Mitglieder","");
  stopRoll();if(sound)rollTimer=setInterval(drum,88);
  // First phase: fast numbers, slowing as the final six approach.
  const near=Math.max(0,end-6);const duration=near===0?0:Math.min(8500,Math.max(2600,near*78));
- await new Promise(resolve=>{let startTime=null;function tick(ts){if(id!==runId){resolve();return}startTime??=ts;const p=duration===0?1:Math.min(1,(ts-startTime)/duration);number.textContent=Math.floor(near*(1-Math.pow(1-p,1.65)));if(p<1)requestAnimationFrame(tick);else resolve()}requestAnimationFrame(tick)});
- for(let n=near+1;n<=end;n++){if(id!==runId)return;await sleep(430+(n-near)*175);if(id!==runId)return;number.textContent=n;tone(240+(n-near)*35,.1,.05,"triangle")}
+ await new Promise(resolve=>{let startTime=null;function tick(ts){if(id!==runId){resolve();return}startTime??=ts;const p=duration===0?1:Math.min(1,(ts-startTime)/duration);updateCount(Math.floor(near*(1-Math.pow(1-p,1.65))));if(p<1)requestAnimationFrame(tick);else resolve()}requestAnimationFrame(tick)});
+ for(let n=near+1;n<=end;n++){if(id!==runId)return;await sleep(430+(n-near)*175);if(id!==runId)return;updateCount(n);tone(240+(n-near)*35,.1,.05,"triangle")}
  if(id!==runId)return;stopRoll();state="pause";setScene("pause",end,"Passive Mitglieder","Haben wir es geschafft?");
 }
 function finale(){
