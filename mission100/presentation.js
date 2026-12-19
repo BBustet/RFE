@@ -14,24 +14,46 @@ function tone(freq,duration=.12,volume=.075,type="sine",delay=0){
  const t=ctx.currentTime+delay,osc=ctx.createOscillator(),gain=ctx.createGain();
  osc.type=type;osc.frequency.value=freq;gain.gain.setValueAtTime(.001,t);gain.gain.exponentialRampToValueAtTime(volume,t+.012);gain.gain.exponentialRampToValueAtTime(.001,t+duration);osc.connect(gain);gain.connect(ctx.destination);osc.start(t);osc.stop(t+duration+.01);
 }
-// Original, quietly pulsing cinematic music; no external audio or downloads.
-const chords=[[73.42,110,146.83,174.61,220],[58.27,87.31,116.54,146.83,174.61],[65.41,98,130.81,155.56,196],[55,82.41,110,146.83,164.81]];
-function musicNote(bus,freq,duration,volume,type="sine",attack=.08){
+// Original trailer-style suspense score: pedal bass, short bowed-string figures,
+// dark brass-like accents and increasing dissonance instead of a lounge arpeggio.
+function musicNote(bus,freq,duration,volume,type="sine",attack=.04,cutoff=1200,slide=0,detune=0){
  if(!ctx||ctx.state!=="running"||!sound||!bus)return;
- const t=ctx.currentTime,osc=ctx.createOscillator(),gain=ctx.createGain();osc.type=type;osc.frequency.value=freq;
- gain.gain.setValueAtTime(.0001,t);gain.gain.exponentialRampToValueAtTime(volume,t+attack);gain.gain.exponentialRampToValueAtTime(.0001,t+duration);
- osc.connect(gain);gain.connect(bus);osc.start(t);osc.stop(t+duration+.01);
+ const t=ctx.currentTime,osc=ctx.createOscillator(),gain=ctx.createGain(),filter=ctx.createBiquadFilter();
+ osc.type=type;osc.frequency.setValueAtTime(freq,t);osc.detune.value=detune;
+ if(slide)osc.frequency.exponentialRampToValueAtTime(slide,t+duration*.85);
+ filter.type="lowpass";filter.frequency.value=cutoff;filter.Q.value=.55;
+ gain.gain.setValueAtTime(.0001,t);gain.gain.exponentialRampToValueAtTime(volume,t+attack);
+ gain.gain.exponentialRampToValueAtTime(.0001,t+duration);
+ osc.connect(filter);filter.connect(gain);gain.connect(bus);osc.start(t);osc.stop(t+duration+.01);
 }
 function suspenseTick(){
  if(!sound||!musicBus||!ctx||ctx.state!=="running")return;
- const beat=musicStep%8, chord=chords[Math.floor(musicStep/8)%chords.length];musicStep++;
- if(beat===0){
-  musicNote(musicBus,chord[0],3.7,.11,"sine",.35);
-  chord.slice(2).forEach(f=>musicNote(musicBus,f,3.8,.028,"triangle",.8));
+ const count=Math.max(0,Number(number.textContent)||0),intensity=state==="bonus"?.92:Math.min(count/99,1);
+ const step=musicStep++,beat=step%8,bar=Math.floor(step/8)%4;
+ const root=[73.42,73.42,69.30,73.42][bar],upper=[146.83,155.56,146.83,207.65][bar];
+ // Deep, emphatic pulse, with longer low sustained orchestral-style tones on downbeats.
+ if(beat===0||beat===4){
+  musicNote(musicBus,root/2,.67,.22,"sine",.025,550,root/2*.93);
+  musicNote(musicBus,root,.42,.12,"triangle",.04,450);
  }
- if(beat%2===0)musicNote(musicBus,chord[1],.72,.052,"sine",.11);
- const sequence=[2,4,3,4,2,3,4,3];
- musicNote(musicBus,chord[sequence[beat]]*2,.68,beat%2===0?.025:.014,"sine",.075);
+ if(beat===0){
+  musicNote(musicBus,root,1.9,.10,"sawtooth",.23,320+intensity*180,0,-6);
+  musicNote(musicBus,upper,1.86,.063,"sawtooth",.28,560+intensity*420,0,6);
+  if(count>=75||state==="bonus")musicNote(musicBus,upper*2,1.92,.025+intensity*.025,"sawtooth",.7,1400,upper*2*1.03,7);
+ }
+ // Short, urgent string ostinato, anchored on a single repeated note.
+ const accents=[1,0,1,.65,1,0,.8,.65];
+ if(accents[beat]){
+  const motif=(bar===3&&beat>=6)?207.65:(beat===3?155.56:146.83);
+  musicNote(musicBus,motif,.22,(.035+intensity*.035)*accents[beat],"sawtooth",.022,1000+intensity*1300,0,-4);
+  musicNote(musicBus,motif,.23,(.025+intensity*.018)*accents[beat],"triangle",.022,1150,0,5);
+ }
+ if(intensity>.7&&(beat===2||beat===6)){
+  musicNote(musicBus,root*2,.21,.045,"sawtooth",.025,800+intensity*1000);
+  musicNote(musicBus,root*2*1.05946,.28,.022,"sawtooth",.035,1200);
+ }
+ // Slowly intensify the darkness and volume as the goal approaches.
+ musicBus.gain.setTargetAtTime(.33+intensity*.17,ctx.currentTime,.25);
 }
 function stopRoll(){
  clearInterval(rollTimer);rollTimer=0;
@@ -39,8 +61,8 @@ function stopRoll(){
 }
 function startRoll(){
  if(rollTimer)return;
- if(ctx&&sound){musicBus=ctx.createGain();musicBus.gain.value=.5;musicBus.connect(ctx.destination);}
- musicStep=0;suspenseTick();rollTimer=setInterval(suspenseTick,480);
+ if(ctx&&sound){musicBus=ctx.createGain();musicBus.gain.value=.33;musicBus.connect(ctx.destination);}
+ musicStep=0;suspenseTick();rollTimer=setInterval(suspenseTick,235);
 }
 function stopSong(){if(songSource){try{songSource.stop()}catch{}songSource=null}if(songGain){try{songGain.disconnect()}catch{}songGain=null}}
 function playSong(){
