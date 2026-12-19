@@ -4,8 +4,8 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mission 100 – RFE</title>
 <link rel="icon" href="../assets/logo.webp">
-<link rel="stylesheet" href="presentation.css">
-<script src="presentation.js" defer></script>
+<link rel="stylesheet" href="presentation.css?v=3">
+<script src="presentation.js?v=3" defer></script>
 </head>
 <body>
 <main id="stage" aria-label="Mission 100 Präsentation">
@@ -30,6 +30,18 @@
 <footer id="footer"></footer>
 <canvas id="confetti" aria-hidden="true"></canvas>
 </section>
+<section class="scene closing" id="closing" hidden>
+<div class="closing-stripe top"></div><div class="closing-stripe bottom"></div>
+<div class="closing-inner">
+<div class="closing-logo-row"><span></span><img src="../assets/logo.webp" alt="Rhythmik-Fanfaren Eller"><span></span></div>
+<h1 class="closing-brand">MISSION <span>100</span></h1>
+<div class="closing-result" id="closingResult">MISSION ERFÜLLT!</div>
+<p class="closing-count" id="closingCount"></p>
+<p class="closing-unity" id="closingUnity"></p>
+<p class="closing-thanks">Danke an alle, die diese Wette möglich gemacht haben!</p>
+</div>
+</section>
+<div id="rehearsalBadge" class="rehearsal-badge" hidden>GENERALPROBE</div>
 </main>
 <dialog id="settings">
 <form id="settingsForm">
@@ -39,7 +51,12 @@
 <input id="target" type="number" inputmode="numeric" min="1" max="9999" step="1" required placeholder="Endzahl eingeben" autocomplete="off">
 <label class="check"><input id="sound" type="checkbox" checked> Soundeffekte aktivieren</label>
 <div class="actions"><button type="button" id="fullscreen">Vollbild</button><button type="submit" class="primary">Übernehmen</button></div>
-<p class="keys"><kbd>Leertaste</kbd> Weiter / finale Auflösung<br><kbd>S</kbd> Regie-Einstellungen (Startbild)<br><kbd>F</kbd> Vollbild · <kbd>M</kbd> Ton an/aus · <kbd>R</kbd> Neustart</p>
+<div class="rehearsal-settings"><h2>Generalprobe</h2>
+<p>Eine fiktive Zahl verwenden. Das echte Ergebnis bleibt unverändert.</p>
+<label for="demoTarget">Test-Mitgliederzahl</label>
+<div class="demo-row"><input id="demoTarget" type="number" inputmode="numeric" min="1" max="9999" step="1" value="102"><button type="button" id="demo">Testmodus</button></div>
+</div>
+<p class="keys"><kbd>Leertaste</kbd> Weiter / finale Auflösung / Abschlussbild<br><kbd>S</kbd> Regie-Einstellungen (Startbild)<br><kbd>F</kbd> Vollbild · <kbd>M</kbd> Ton an/aus · <kbd>R</kbd> Neustart</p>
 <a href="../index.html">Zurück zum Projektportal</a>
 </form>
 </dialog>

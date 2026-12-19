@@ -31,3 +31,27 @@ dialog{border:none;border-radius:16px;padding:28px;max-width:min(460px,92vw);wid
 .won .gauge-mark{border-color:#102d45}
 @media(max-aspect-ratio:4/5){.goal-gauge{right:13vmin}.reveal:not(.countdown) .main{padding-right:23vmin}.reveal:not(.countdown) #number{font-size:30vmin}.reveal:not(.countdown) #message{font-size:5vmin}}
 @media(prefers-reduced-motion:reduce){.gauge-fill,.gauge-mark{transition:none!important}}
+/* Automatic milestones and a heartbeat while the count is stopped. */
+.reveal.milestone #message,.reveal.bonus #message{background:var(--navy);color:white;border-radius:1.5vmin;padding:1.4vmin 3vmin;animation:pop .45s ease-out both}
+.reveal.pause #number,.reveal.pause .gauge-fill{animation:heartbeat 1.12s ease-in-out infinite;transform-origin:center bottom}
+@keyframes heartbeat{0%,34%,100%{transform:scale(1);opacity:1}12%{transform:scale(1.035);opacity:.92}23%{transform:scale(1.018);opacity:.98}}
+.closing{position:absolute;isolation:isolate;display:grid;place-items:center;padding:clamp(20px,5vmin,68px);background:radial-gradient(ellipse at center,#fff 0%,#f3f5f7 65%,#e0e4e9 100%);color:var(--navy);text-align:center}
+.closing:before{content:"";position:absolute;inset:2.5vmin;border:clamp(2px,.55vmin,6px) solid var(--navy);pointer-events:none;z-index:-1}
+.closing-stripe{position:absolute;z-index:-1;width:42vmin;height:5vmin;background:#082e50;border-bottom:.8vmin solid white;box-shadow:0 6vmin 0 #7c8792;transform:rotate(-45deg)}
+.closing-stripe.top{left:-15vmin;top:3vmin}.closing-stripe.bottom{right:-15vmin;bottom:5vmin;transform:rotate(135deg)}
+.closing-inner{width:min(90%,1500px);display:flex;flex-direction:column;align-items:center;gap:1.8vmin}
+.closing-logo-row{display:flex;align-items:center;justify-content:center;gap:3vmin;width:75%}.closing-logo-row span{height:.35vmin;background:var(--navy);flex:1}.closing-logo-row img{width:15vmin;height:15vmin;object-fit:contain}
+.closing-brand{font-size:clamp(42px,12vmin,165px);font-style:italic;letter-spacing:-.055em;font-weight:950;line-height:1;margin:0;white-space:nowrap}.closing-brand span{color:#626b73}
+.closing-result{font-size:clamp(25px,6.6vmin,100px);font-weight:900;font-style:italic;background:var(--navy);color:white;border-radius:1.5vmin;width:100%;padding:1vmin 2vmin}
+.closing-count{font-size:clamp(65px,18vmin,250px);font-weight:900;letter-spacing:-.045em;line-height:1;margin:0;font-variant-numeric:tabular-nums}
+.closing-unity{font-size:clamp(20px,4.2vmin,62px);font-weight:750;margin:0;line-height:1.1}
+.closing-thanks{font-size:clamp(16px,3vmin,42px);font-style:italic;margin:1vmin 0 0;font-weight:650}
+.rehearsal-badge{position:absolute;z-index:5;right:4vmin;top:4vmin;letter-spacing:.08em;font-weight:800;font-size:clamp(11px,1.9vmin,20px);padding:7px 12px;border:1px solid #fff;background:#082e50;color:#fff;border-radius:6px;pointer-events:none}
+.rehearsal-settings{border-top:1px solid #d5dde3;margin-top:18px;padding-top:12px}.rehearsal-settings h2{color:var(--navy);font-size:19px;margin:0}.rehearsal-settings label{margin-top:9px}.demo-row{display:flex;gap:10px;align-items:center}.demo-row input{min-width:0;flex:1}.demo-row button{white-space:nowrap}
+dialog{max-height:90dvh;overflow:auto}
+@media(max-aspect-ratio:4/5){.closing-inner{width:97%}.closing-brand{font-size:13vmin}.closing-result{font-size:6vmin}.closing-unity{font-size:4vmin}}
+@media(prefers-reduced-motion:reduce){.reveal.pause #number,.reveal.pause .gauge-fill,.reveal.milestone #message,.reveal.bonus #message{animation:none!important}}
+/* Don't let the pulsing bar appear to cross the 100 mark at 99. */
+.reveal.pause .gauge-fill{animation:bar-heartbeat 1.12s ease-in-out infinite}
+@keyframes bar-heartbeat{0%,34%,100%{opacity:1}12%{opacity:.72}23%{opacity:.88}}
+@media(prefers-reduced-motion:reduce){.reveal.pause .gauge-fill{animation:none!important}}

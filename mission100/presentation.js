@@ -3,7 +3,7 @@ const $=id=>document.getElementById(id);
 const teaser=$("teaser"),reveal=$("reveal"),dialog=$("settings"),targetInput=$("target"),soundInput=$("sound");
 const number=$("number"),eyebrow=$("eyebrow"),message=$("message"),footer=$("footer"),canvas=$("confetti");
 const gauge=$("gauge"),gaugeTrack=$("gaugeTrack");
-let state="teaser",target=null,sound=true,ctx=null,runId=0,confettiFrame=0,rollTimer=0;
+let state="teaser",target=null,liveTarget=null,rehearsal=false,sound=true,ctx=null,runId=0,confettiFrame=0,rollTimer=0,heartTimer=0;
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 function audioReady(){
  if(!sound)return;
@@ -21,6 +21,11 @@ function drum(){
  const src=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),gain=ctx.createGain();src.buffer=buffer;filter.type="bandpass";filter.frequency.value=1250;filter.Q.value=.7;gain.gain.value=.18;src.connect(filter);filter.connect(gain);gain.connect(ctx.destination);src.start();
 }
 function stopRoll(){clearInterval(rollTimer);rollTimer=0}
+function startRoll(){stopRoll();rollTimer=setInterval(drum,88)}
+function heartbeat(){tone(58,.18,.26,"sine");tone(48,.17,.19,"sine",.2)}
+function stopHeart(){clearInterval(heartTimer);heartTimer=0}
+function startHeart(){stopHeart();heartbeat();heartTimer=setInterval(heartbeat,1120)}
+function victorySound(){[261.63,329.63,392,523.25].forEach((f,i)=>tone(f,.32,.11,"triangle",i*.13));[392,523.25,659.25].forEach(f=>tone(f,.75,.055,"triangle",.65))}
 function updateCount(num,final=false){
  number.textContent=num;
  // Fixed scale until the reveal avoids revealing any information about the final result.
@@ -33,11 +38,16 @@ function updateCount(num,final=false){
 function setScene(style,num,top,headline,bottom=""){
  reveal.className="scene reveal "+style;
  gauge.hidden=style==="countdown";
- if(style==="countdown"){number.textContent=num}else{updateCount(num,style==="won"||style==="finish")}
+ if(style==="countdown"){number.textContent=num}else{updateCount(num,style==="won"||style==="finish"||style==="bonus")}
  eyebrow.textContent=top;message.textContent=headline;footer.textContent=bottom;
 }
-function showSettings(){if(state!=="teaser"||dialog.open)return;targetInput.value=target??"";soundInput.checked=sound;dialog.showModal();targetInput.focus()}
-$("settingsForm").addEventListener("submit",e=>{e.preventDefault();const n=Number(targetInput.value);if(!Number.isInteger(n)||n<1||n>9999)return;target=n;sound=soundInput.checked;audioReady();dialog.close();document.activeElement?.blur()});
+function showSettings(){if(state!=="teaser"||dialog.open)return;targetInput.value=liveTarget??"";soundInput.checked=sound;dialog.showModal();targetInput.focus()}
+function configure(n,test){
+ target=n;rehearsal=test;if(!test)liveTarget=n;sound=soundInput.checked;
+ $("rehearsalBadge").hidden=!test;audioReady();dialog.close();document.activeElement?.blur();
+}
+$("settingsForm").addEventListener("submit",e=>{e.preventDefault();const n=Number(targetInput.value);if(!Number.isInteger(n)||n<1||n>9999)return;configure(n,false)});
+$("demo").addEventListener("click",()=>{const input=$("demoTarget");if(!input.reportValidity()||!input.value)return;const n=Number(input.value);if(!Number.isInteger(n)||n<1||n>9999)return;configure(n,true)});
 async function fullscreen(){try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{}}
 $("fullscreen").addEventListener("click",fullscreen);
 async function start(){
@@ -47,20 +57,53 @@ async function start(){
  if(id!==runId)return;
  await countUp(id);
 }
+async function animateCount(from,to,duration,id,finalScale=false){
+ if(to===from){updateCount(to,finalScale);return}
+ await new Promise(resolve=>{let startTime=null;function tick(ts){if(id!==runId){resolve();return}startTime??=ts;const p=duration===0?1:Math.min(1,(ts-startTime)/duration);updateCount(from+Math.floor((to-from)*(1-Math.pow(1-p,1.45))),finalScale);if(p<1)requestAnimationFrame(tick);else resolve()}requestAnimationFrame(tick)});
+}
 async function countUp(id){
  state="counting";const end=Math.min(99,target-1);setScene("",0,"Passive Mitglieder","");
- stopRoll();if(sound)rollTimer=setInterval(drum,88);
- // First phase: fast numbers, slowing as the final six approach.
- const near=Math.max(0,end-6);const duration=near===0?0:Math.min(8500,Math.max(2600,near*78));
- await new Promise(resolve=>{let startTime=null;function tick(ts){if(id!==runId){resolve();return}startTime??=ts;const p=duration===0?1:Math.min(1,(ts-startTime)/duration);updateCount(Math.floor(near*(1-Math.pow(1-p,1.65))));if(p<1)requestAnimationFrame(tick);else resolve()}requestAnimationFrame(tick)});
+ startRoll();let current=0;
+ const milestones=[{value:50,text:"Halbzeit!",pause:2000},{value:75,text:"Wir kommen näher!",pause:2000},{value:90,text:"Jetzt wird es ernst …",pause:3000}];
+ for(const m of milestones){
+  if(m.value>end)break;
+  await animateCount(current,m.value,m.value===50?3500:m.value===75?2400:2200,id);
+  if(id!==runId)return;current=m.value;stopRoll();setScene("milestone",current,"Passive Mitglieder",m.text);tone(350,.22,.07,"triangle");
+  await sleep(m.pause);if(id!==runId)return;setScene("",current,"Passive Mitglieder","");startRoll();
+ }
+ const near=Math.max(current,end-6);if(near>current)await animateCount(current,near,Math.min(3500,Math.max(800,(near-current)*80)),id);
+ if(id!==runId)return;
  for(let n=near+1;n<=end;n++){if(id!==runId)return;await sleep(430+(n-near)*175);if(id!==runId)return;updateCount(n);tone(240+(n-near)*35,.1,.05,"triangle")}
- if(id!==runId)return;stopRoll();state="pause";setScene("pause",end,"Passive Mitglieder","Haben wir es geschafft?");
+ if(id!==runId)return;stopRoll();state="pause";setScene("pause",end,"Passive Mitglieder","Haben wir es geschafft?");startHeart();
 }
 function finale(){
- if(state!=="pause")return;state="final";const won=target>=100;
- setScene(won?"won":"finish",target,"Passive Mitglieder",won?"MISSION ERFÜLLT!":"DANKE FÜR EURE UNTERSTÜTZUNG!",won?"Wette gewonnen! Gemeinsam haben wir es geschafft.":"Gemeinsam haben wir viel erreicht.");
- if(won){[261.63,329.63,392,523.25].forEach((f,i)=>tone(f,.32,.11,"triangle",i*.13));[392,523.25,659.25].forEach(f=>tone(f,.75,.055,"triangle",.65));confetti()}
- else {tone(261.63,.45,.08,"triangle");tone(329.63,.45,.07,"triangle",.25)}
+ if(state!=="pause")return;stopHeart();const won=target>=100;
+ if(won){
+  state=target>100?"firstWin":"final";
+  setScene("won",100,"Passive Mitglieder","MISSION ERFÜLLT!",target>100?"Wette gewonnen!":"Wette gewonnen! Gemeinsam haben wir es geschafft.");
+  victorySound();confetti();
+ }else{
+  state="final";setScene("finish",target,"Passive Mitglieder","DANKE FÜR EURE UNTERSTÜTZUNG!","Gemeinsam haben wir viel erreicht.");
+  tone(261.63,.45,.08,"triangle");tone(329.63,.45,.07,"triangle",.25);
+ }
+}
+async function bonus(){
+ if(state!=="firstWin")return;
+ state="bonus";const id=runId;clearConfetti();setScene("bonus",100,"Passive Mitglieder","Aber das war noch nicht alles …");
+ startRoll();await sleep(2400);if(id!==runId)return;
+ setScene("",100,"Passive Mitglieder","");
+ if(target<=112){for(let n=101;n<=target;n++){await sleep(600);if(id!==runId)return;updateCount(n,true);tone(280+(n-100)*30,.12,.08,"triangle")}}
+ else {await animateCount(100,target,4000,id,true)}
+ if(id!==runId)return;stopRoll();state="final";
+ setScene("won",target,"Passive Mitglieder","MISSION ERFÜLLT!","100 % Zusammenhalt.");victorySound();confetti();
+}
+function clearConfetti(){cancelAnimationFrame(confettiFrame);canvas.getContext("2d")?.clearRect(0,0,canvas.width,canvas.height)}
+function closing(){
+ if(state!=="final")return;state="closing";clearConfetti();reveal.hidden=true;
+ $("closingResult").textContent=target>=100?"MISSION ERFÜLLT!":"DANKE FÜR EURE UNTERSTÜTZUNG!";
+ $("closingCount").textContent=target;
+ $("closingUnity").textContent=(target===1?"Passives Mitglied":"Passive Mitglieder")+". 100 % Zusammenhalt.";
+ $("closing").hidden=false;
 }
 function confetti(){
  cancelAnimationFrame(confettiFrame);if(matchMedia("(prefers-reduced-motion:reduce)").matches)return;
@@ -68,11 +111,11 @@ function confetti(){
  const colors=["#082e50","#245b86","#9ba6b0","#dce2e7","#5c798e","#bec7cf"];
  const pieces=Array.from({length:220},()=>({x:Math.random()*w,y:-Math.random()*h*1.1,v:2+Math.random()*4.2,s:6+Math.random()*12,a:Math.random()*Math.PI,drift:(Math.random()-.5)*2.7,color:colors[Math.floor(Math.random()*colors.length)]}));
  let origin=null;function frame(ts){origin??=ts;const elapsed=ts-origin;c.clearRect(0,0,w,h);for(const p of pieces){p.y+=p.v;p.x+=p.drift;p.a+=.07;c.save();c.translate(p.x,p.y);c.rotate(p.a);c.fillStyle=p.color;c.fillRect(-p.s/2,-p.s/4,p.s,p.s*.5);c.restore()}
- if(elapsed<12000&&state==="final"&&pieces.some(p=>p.y<h+p.s))confettiFrame=requestAnimationFrame(frame);else c.clearRect(0,0,w,h)}
+ if(elapsed<12000&&(state==="final"||state==="firstWin")&&pieces.some(p=>p.y<h+p.s))confettiFrame=requestAnimationFrame(frame);else c.clearRect(0,0,w,h)}
  confettiFrame=requestAnimationFrame(frame);
 }
-function reset(){++runId;stopRoll();cancelAnimationFrame(confettiFrame);canvas.getContext("2d")?.clearRect(0,0,canvas.width,canvas.height);state="teaser";reveal.hidden=true;teaser.hidden=false}
-function advance(){audioReady();if(state==="teaser")start();else if(state==="pause")finale()}
+function reset(){++runId;stopRoll();stopHeart();clearConfetti();state="teaser";reveal.hidden=true;$("closing").hidden=true;teaser.hidden=false}
+function advance(){audioReady();if(state==="teaser")start();else if(state==="pause")finale();else if(state==="firstWin")bonus();else if(state==="final")closing()}
 document.addEventListener("keydown",e=>{
  if(dialog.open||e.repeat||e.ctrlKey||e.metaKey||e.altKey)return;
  const key=e.key.toLowerCase();
