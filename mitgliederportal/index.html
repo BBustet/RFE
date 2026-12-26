@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="de">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><title>Mitgliederportal – Rhythmik-Fanfaren Eller</title><link rel="icon" href="../assets/logo.webp"><link rel="stylesheet" href="../assets/style.css"><link rel="stylesheet" href="../assets/portal.css"><script defer src="portal.js"></script></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><title>Mitgliederportal – Rhythmik-Fanfaren Eller</title><link rel="icon" href="../assets/logo.webp"><link rel="stylesheet" href="../assets/style.css"><link rel="stylesheet" href="../assets/portal.css?v=2"><script defer src="portal.js?v=2"></script><script defer src="events.js?v=1"></script></head>
 <body><header class="site-header"><div class="shell brand"><span class="logo" role="img" aria-label="Vereinswappen"></span><div><div class="brand-name">Rhythmik-Fanfaren Eller</div><div class="brand-location">Düsseldorf-Eller · 1957</div></div></div></header>
 <main id="portal-shell" class="shell signin-main"><a class="back-link" href="../index.html">← Zur Startseite</a>
 <section class="signin-card" aria-labelledby="portal-title">
@@ -8,6 +8,38 @@
 <p id="status" class="status" role="status" aria-live="polite"></p>
 <form id="login"><p>Mit deinem persönlichen Benutzernamen anmelden.</p><label for="username">Benutzername</label><input id="username" type="text" placeholder="vorname.nachname" autocomplete="username" required autocapitalize="off" spellcheck="false"><label for="password">Passwort</label><input id="password" type="password" autocomplete="current-password" required><button class="action" type="submit">Anmelden</button></form>
 <div id="member" hidden><h2 id="welcome"></h2><p id="my-roles"></p></div>
+<nav id="portal-nav" class="portal-nav" aria-label="Mitgliederportal" hidden>
+<button type="button" class="nav-tab" data-view="dashboard" aria-current="page">Übersicht</button>
+<button type="button" class="nav-tab" data-view="events">Termine</button>
+<button type="button" class="nav-tab" data-view="admin" id="nav-admin" hidden>Benutzerverwaltung</button>
+<button type="button" class="nav-tab" data-view="password-area">Mein Zugang</button>
+</nav>
+<section id="dashboard" class="module-view" hidden>
+<div class="module-heading"><h2>Übersicht</h2><button type="button" id="dashboard-refresh" class="secondary-button">Aktualisieren</button></div>
+<div class="dashboard-grid"><section class="account-panel"><h3>Nächster Termin</h3><div id="next-event"></div><button type="button" class="secondary-button" id="dashboard-events">Alle Termine</button></section>
+<section class="account-panel"><h3>Benachrichtigungen</h3><div id="event-notices" aria-live="polite"></div></section></div>
+</section>
+<section id="events" class="module-view" hidden aria-labelledby="events-title">
+<div class="module-heading"><h2 id="events-title">Termine</h2><button type="button" class="action compact-action" id="event-new" hidden>+ Termin erstellen</button></div>
+<div id="event-toolbar" class="event-toolbar"><div class="view-switch" aria-label="Terminansicht"><button type="button" id="event-list-mode" aria-pressed="true">Liste</button><button type="button" id="event-calendar-mode" aria-pressed="false">Kalender</button></div><div><label for="event-kind-filter">Terminart</label><select id="event-kind-filter"><option value="">Alle Termine</option><option value="probe">Probe</option><option value="auftritt">Auftritt</option><option value="veranstaltung">Veranstaltung</option><option value="sonstiges">Sonstiges</option></select></div></div>
+<section id="event-calendar" hidden aria-label="Kalender"><div class="calendar-heading"><button type="button" class="secondary-button" id="month-prev" aria-label="Vorheriger Monat">←</button><h3 id="calendar-month"></h3><button type="button" class="secondary-button" id="month-next" aria-label="Nächster Monat">→</button></div><div class="calendar-week" aria-hidden="true"><span>Mo</span><span>Di</span><span>Mi</span><span>Do</span><span>Fr</span><span>Sa</span><span>So</span></div><div id="calendar-days" class="calendar-days"></div><p id="calendar-selection"></p></section>
+<section id="event-editor" class="account-panel" hidden><div class="module-heading"><h3 id="event-editor-title">Termin erstellen</h3><button type="button" id="event-cancel" class="secondary-button">Abbrechen</button></div>
+<form id="event-form"><div class="event-fields">
+<div class="field-full"><label for="event-title-input">Titel *</label><input id="event-title-input" maxlength="150" required></div>
+<div><label for="event-type">Terminart *</label><select id="event-type" required><option value="probe">Probe</option><option value="auftritt">Auftritt</option><option value="veranstaltung">Veranstaltung</option><option value="sonstiges">Sonstiges</option></select></div>
+<div><label for="event-date">Datum *</label><input id="event-date" type="date" required></div>
+<div><label for="event-start">Beginn *</label><input id="event-start" type="time" required></div>
+<div><label for="event-end">Ende *</label><input id="event-end" type="time" required></div>
+<div><label for="event-meeting">Treffpunkt</label><input id="event-meeting" maxlength="200"></div>
+<div><label for="event-meeting-time">Treffzeit</label><input id="event-meeting-time" type="time"></div>
+<div class="field-full"><label for="event-venue">Veranstaltungsort</label><input id="event-venue" maxlength="200"></div>
+<div class="field-full"><label for="event-dress">Uniform / Kleiderordnung</label><input id="event-dress" maxlength="200"></div>
+<div class="field-full"><label for="event-details">Zusätzliche Informationen</label><textarea id="event-details" rows="4" maxlength="4000"></textarea></div>
+<div class="field-full"><label for="event-deadline">Rückmeldefrist *</label><input id="event-deadline" type="datetime-local" required></div>
+</div><fieldset class="roles"><legend>Teilnehmende Benutzergruppen *</legend><label><input type="checkbox" name="event-groups" value="vorstand"> Vorstand</label><label><input type="checkbox" name="event-groups" value="aktiv"> Aktive Mitglieder</label><label><input type="checkbox" name="event-groups" value="unterstuetzer"> Unterstützer</label></fieldset>
+<button type="submit" class="action">Termin speichern</button></form></section>
+<div id="event-results" class="event-results" aria-live="polite"></div>
+</section>
 <section id="admin" hidden aria-labelledby="admin-title"><h2 id="admin-title">Benutzerverwaltung</h2><div class="management-grid"><section class="account-panel"><h3>Benutzer anlegen</h3><form id="create-form"><label for="first-name">Vorname(n)</label><input id="first-name" maxlength="100" required><label for="last-name">Nachname(n)</label><input id="last-name" maxlength="100" required><fieldset class="roles"><legend>Vereinsrollen</legend><label><input type="checkbox" name="roles" value="vorstand"> Vorstand</label><label><input type="checkbox" name="roles" value="aktiv"> Aktives Mitglied</label><label><input type="checkbox" name="roles" value="unterstuetzer"> Unterstützer</label></fieldset><label id="owner-admin-create" class="checkbox-label"><input type="checkbox" id="create-admin"> Administratorrechte</label><button class="action" type="submit">Benutzer anlegen</button></form></section>
 <section class="account-panel"><h3>Benutzer bearbeiten</h3><label for="account-select">Benutzer auswählen</label><select id="account-select"></select><form id="edit-form" hidden><p id="edit-name"></p><fieldset class="roles"><legend>Vereinsrollen</legend><label><input type="checkbox" name="roles" value="vorstand"> Vorstand</label><label><input type="checkbox" name="roles" value="aktiv"> Aktives Mitglied</label><label><input type="checkbox" name="roles" value="unterstuetzer"> Unterstützer</label></fieldset><label class="checkbox-label"><input type="checkbox" id="edit-admin"> Administratorrechte</label><label class="checkbox-label"><input type="checkbox" id="edit-active"> Konto aktiviert</label><button class="action" type="submit">Änderungen speichern</button><button class="secondary-button reset-button" id="reset-password" type="button">Passwort zurücksetzen</button></form></section></div>
 <pre id="credentials" class="notice credentials" hidden aria-live="polite"></pre>
