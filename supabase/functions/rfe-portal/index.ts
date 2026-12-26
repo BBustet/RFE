@@ -47,6 +47,11 @@ Deno.serve(async req=>{
    return reply({ok:true});
   }
   if(me.must_change_password)fail(403,"Ändere zuerst dein Passwort.");
+  if(typeof input.action==="string"&&input.action.startsWith("events.")){
+   const result=await call("/rest/v1/rpc/rfe_events_api","POST",{p_actor:user.id,p_action:input.action.slice(7),p_input:input});
+   if(result?.error)fail(Number(result.status)||400,String(result.error));
+   return reply(result);
+  }
   if(!me.is_admin)fail(403,"Keine Berechtigung.");
   if(input.action==="list")return reply({accounts:await call(table+"?select="+fields+"&order=username.asc")});
   if(input.action==="create"){
