@@ -3,7 +3,7 @@
  const el=id=>document.getElementById(id);
  const kindLabels={probe:"Probe",auftritt:"Auftritt",veranstaltung:"Veranstaltung",sonstiges:"Sonstiges"};
  const groupLabels={vorstand:"Vorstand",aktiv:"Aktive Mitglieder",unterstuetzer:"Unterstützer"};
- const views=["dashboard","events","admin","password-area"];
+ const views=["dashboard","events","announcements","admin","password-area"];
  let data={events:[],notices:[],overdue:[],can_manage:false},account=null,editId=null,calendarMode=false,month=null,selectedDay=null,epoch=0;const openParticipation=new Set();
  function node(tag,text,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n}
  function button(text,handler,cls="secondary-button"){const n=node("button",text,cls);n.type="button";n.addEventListener("click",handler);return n}
@@ -19,6 +19,7 @@
   el("member").hidden=view!=="dashboard";
   for(const b of el("portal-nav").querySelectorAll("[data-view]")){if(b.dataset.view===view)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")}
   if(view==="events"){renderEvents();load().catch(showError)}
+  if(view==="announcements")window.rfeAnnouncements?.open();
  }
  function showError(e){if(!account)return;if(e.code===401){reset();status("Die Sitzung ist abgelaufen. Bitte erneut anmelden.",true)}else status(e.message||"Termine konnten nicht geladen werden.",true)}
  async function load(){const stamp=epoch;const response=await api("events.list");if(stamp!==epoch||!account)return;data={events:response.events||[],notices:response.notices||[],overdue:response.overdue||[],can_manage:!!response.can_manage};renderAll()}
@@ -32,7 +33,7 @@
   const own=data.events.filter(e=>e.eligible&&e.my_answer==="maybe"&&e.event_date+"T"+time(e.starts)>=localNow());
   for(const e of own){const row=node("div",undefined,"notice-row notice-warning");row.append(node("span",e.maybe_overdue?"Ungeklärte Rückmeldung: "+e.title:"Bitte verbindlich entscheiden: "+e.title),button("Zum Termin",()=>showParticipation(e)));notice.append(row)}
   for(const o of data.overdue){const row=node("div",undefined,"notice-row notice-warning");row.append(node("span","Ungeklärt: "+o.name+" · "+o.title),button("Zum Termin",()=>{const event=data.events.find(x=>x.id===o.event_id);if(event)showParticipation(event)}));notice.append(row)}
-  if(!unread.length&&!own.length&&!data.overdue.length)notice.append(node("p","Keine neuen Benachrichtigungen."));
+  if(!unread.length&&!own.length&&!data.overdue.length)notice.append(node("p","Keine neuen Terminbenachrichtigungen."));
   else for(const n of unread){const row=node("div",undefined,"notice-row");row.append(node("span",n.message),button("Gelesen",async()=>{try{await api("events.read",{notice_id:n.id});await load()}catch(e){showError(e)}}));notice.append(row)}
  }
  function filtered(){const k=el("event-kind-filter").value;return data.events.filter(e=>!k||e.kind===k)}
@@ -155,7 +156,7 @@
   closeEditor();await load();status("Termin gespeichert.");
  })});
  window.rfePlanner={
-  start(a){account=a;if(a.must_change_password)return;epoch++;const [y,m]=localNow().split("-").map(Number);month=new Date(y,m-1,1);selectedDay=null;calendarMode=false;el("portal-nav").hidden=false;el("nav-admin").hidden=!a.is_admin;el("portal-shell").classList.add("wide");setView("dashboard");load().catch(showError)},
-  stop(){epoch++;account=null;openParticipation.clear();data={events:[],notices:[],overdue:[],can_manage:false};closeEditor();for(const id of ["portal-nav","dashboard","events"])el(id).hidden=true;for(const id of ["next-event","event-results","event-notices","calendar-days"])el(id).replaceChildren()}
+  start(a){account=a;if(a.must_change_password)return;epoch++;const [y,m]=localNow().split("-").map(Number);month=new Date(y,m-1,1);selectedDay=null;calendarMode=false;el("portal-nav").hidden=false;el("nav-admin").hidden=!a.is_admin;el("portal-shell").classList.add("wide");setView("dashboard");load().catch(showError);window.rfeAnnouncements?.start(a)},
+  stop(){window.rfeAnnouncements?.stop();epoch++;account=null;openParticipation.clear();data={events:[],notices:[],overdue:[],can_manage:false};closeEditor();for(const id of ["portal-nav","dashboard","events","announcements"])el(id).hidden=true;for(const id of ["next-event","event-results","event-notices","calendar-days"])el(id).replaceChildren()}
  };
 })();
