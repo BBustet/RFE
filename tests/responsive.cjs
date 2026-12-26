@@ -34,8 +34,8 @@ async function main(){
      const input=r.request().postDataJSON();let result={ok:true};
      if(input.action==="me")result={account:fake};
      else if(input.action==="list")result={accounts:[fake]};
-     else if(input.action==="members.list"||input.action==="members.export")result={can_manage:true,can_export:true,members:[{...fake,own:true,instruments:memberSaved?["Fanfare","Trommel"]:["Fanfare"],phone:"0123",email:"test@example.invalid",birth_date:"2000-01-01",joined_date:"2020-01-01",address:"Teststraße",board_function:"Vorsitz"},{user_id:"test3",first_name:"Inaktiv",last_name:"Test",roles:["aktiv"],instruments:[],active:false,own:false}]};
-     else if(input.action==="members.save"){memberSaved=input.instruments.includes("Trommel")&&input.instruments.includes("Fanfare");}
+     else if(input.action==="members.list"||input.action==="members.export")result={can_manage:true,can_export:true,members:[{...fake,own:true,instruments:memberSaved?["Fanfare","Marschtrommel"]:["Fanfare"],phone:"0123",email:"test@example.invalid",birth_date:"2000-01-01",joined_date:"2020-01-01",address:"Teststraße",board_function:"Vorsitz"},{user_id:"test3",first_name:"Inaktiv",last_name:"Test",roles:["aktiv"],instruments:[],active:false,own:false}]};
+     else if(input.action==="members.save"){memberSaved=input.instruments.includes("Marschtrommel")&&input.instruments.includes("Fanfare");}
      else if(input.action==="events.list")result={events:[{...demoEvent,my_answer:approved?"no":responded?"yes":"maybe"}],notices:[],overdue:[],can_manage:true};
      else if(input.action==="events.detail")result={eligible:true,can_manage:true,can_direct:!locked,can_request:locked&&!pending&&!approved,allow_maybe:!locked,maybe_cutoff:demoEvent.maybe_cutoff,own_answer:approved?"no":responded?"yes":"maybe",pending_id:pending?"test-request":null,participants:[{user_id:"test",name:"Test Administrator",answer:approved?"no":responded?"yes":"maybe",overdue:false},{user_id:"test2",name:"Test Mitglied",answer:"no",overdue:false}],requests:pending?[{id:"test-request",user_id:"test",name:"Test Administrator",desired:"no",status:"pending",reason:""}]:[]};
      else if(input.action==="events.respond"){responded=true;locked=true;}
@@ -70,14 +70,14 @@ async function main(){
    await page.getByRole("button",{name:"Mitteilung bearbeiten",exact:true}).click();await page.locator("#ann-delete").waitFor();await check("announcement delete "+w);await page.locator("#ann-delete").click();assert.equal(deleted,false);await page.locator("#ann-delete").click();await page.getByText("Keine Mitteilungen vorhanden.",{exact:true}).waitFor();assert.ok(deleted&&!receipt&&!commented&&!uploaded);
    await page.getByRole("button",{name:"Mitglieder",exact:true}).click();await page.locator(".member-card").first().waitFor();await check("members "+w);assert.equal(await page.locator(".member-card").count(),1);
    await page.locator("#members-inactive").check();assert.equal(await page.locator(".member-card").count(),2);await page.locator("#members-inactive").uncheck();
-   await page.locator("#members-own").click();await page.locator("#mem-instrument").fill("Trommel");await page.locator("#mem-add").click();await check("member editor "+w);await page.getByRole("button",{name:"Profil speichern",exact:true}).click();await page.getByText("Fanfare · Trommel",{exact:true}).waitFor();assert.ok(memberSaved);
+   await page.locator("#members-own").click();assert.deepEqual(await page.locator("#mem-instruments input").evaluateAll(xs=>xs.map(x=>x.value)),["Fanfare","kleines Horn","großes Horn","Lanze","Marschtrommel","Snare","Trompete","Posaune"]);assert.ok(await page.locator('#mem-instruments input[value="Fanfare"]').isChecked());await page.locator('#mem-instruments input[value="Marschtrommel"]').check();await check("member editor "+w);await page.getByRole("button",{name:"Profil speichern",exact:true}).click();await page.getByText("Fanfare · Marschtrommel",{exact:true}).waitFor();assert.ok(memberSaved);
    const downloadPromise=page.waitForEvent("download");await page.locator("#members-export").click();const downloaded=await downloadPromise;assert.equal(downloaded.suggestedFilename(),"RFE-Mitgliederliste.csv");
    await page.getByRole("button",{name:"Benutzerverwaltung",exact:true}).click();await page.locator("#admin").waitFor({state:"visible"});await page.locator("#account-select option").first().waitFor({state:"attached"});
    await check("admin "+w);
    await page.locator("#create-form input[name=roles]").first().check();
    assert.ok(await page.locator("#create-form input[name=roles]").first().isChecked());
    if(touch){await page.goto("https://bbustet.github.io/RFE/mission100/");await page.locator("#touchSettings").click();assert.ok(await page.locator("#settings").evaluate(e=>e.open));await check("mission dialog "+w);}
-   console.log(w+"x"+h+": home, login, dashboard, calendar, optional end, responses, requests, announcements, deletion, members, export, admin"+(touch?", touch settings":"")+" passed");
+   console.log(w+"x"+h+": home, login, dashboard, calendar, optional end, responses, requests, announcements, deletion, members, fixed instruments, export, admin"+(touch?", touch settings":"")+" passed");
    await context.close();
   }
  }finally{await browser.close()}

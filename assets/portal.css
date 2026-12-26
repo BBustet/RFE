@@ -214,10 +214,11 @@
 .member-card h3,.member-card p{margin:0}.member-card .secondary-button{align-self:flex-start;margin-top:auto}
 .member-card dl{display:grid;grid-template-columns:minmax(0,1fr);gap:3px;margin:4px 0}
 .member-card dt{font-size:.8rem;color:var(--muted,#64748b)}.member-card dd{margin:0 0 5px;white-space:pre-line}
-.member-instrument-input{display:flex;gap:8px;align-items:center}.member-instrument-input input{min-width:0;flex:1}
-.member-instruments{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.member-instruments button{max-width:100%;overflow-wrap:anywhere;text-align:left}
-@media(max-width:520px){.member-tools{grid-template-columns:1fr}.member-instrument-input{flex-wrap:wrap}.member-instrument-input input{flex-basis:100%}.member-actions{align-items:flex-start}}
+@media(max-width:520px){.member-tools{grid-template-columns:1fr}.member-actions{align-items:flex-start}}
 
 .danger-button{border:1px solid #b91c1c!important;color:#b91c1c!important;background:#fff!important;font-weight:650}
 .danger-button:hover:not(:disabled),.danger-button:focus-visible{background:#fee2e2!important;color:#991b1b!important}
 #ann-delete{display:block;width:100%;margin-top:12px}#ann-delete[hidden]{display:none}
+
+.member-instrument-options{min-width:0;margin:0}.instrument-options-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:12px}.instrument-options-grid label{overflow-wrap:anywhere;min-width:0}
+@media(max-width:420px){.instrument-options-grid{grid-template-columns:1fr}}
