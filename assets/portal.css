@@ -177,3 +177,31 @@
 .manager-response{margin:16px 0 0}.manager-response h4{margin-top:0}
 .notice-warning{background:#fff5e4;border-radius:8px;padding:10px;color:#784b16;margin:8px 0}
 @media(max-width:600px){.response-counts{grid-template-columns:repeat(3,minmax(0,1fr))}.response-count{padding:8px 3px}.request-actions{flex-direction:column}.request-actions>.action,.request-actions>.secondary-button{width:100%;min-height:48px}}
+
+/* Announcement list, audience controls, attachments and optional comments. */
+.announcement-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:14px}
+.announcement-card{min-width:0;border:1px solid var(--line);border-radius:12px;padding:20px;display:flex;flex-direction:column;align-items:flex-start}
+.announcement-card.ann-unread{border-left:4px solid var(--blue)}
+.announcement-top{width:100%;min-width:0}
+.announcement-top h3{margin:8px 0;overflow-wrap:anywhere}
+.announcement-badges{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
+.signin-card .announcement-preview,.signin-card .announcement-body{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink);line-height:1.55}
+.announcement-preview{flex:1}
+.announcement-card>.secondary-button{width:100%}
+.announcement-detail{margin:18px 0 0;min-width:0}
+.announcement-detail h4{color:var(--navy);margin:22px 0 10px}
+#ann-editor{margin:0 0 18px}
+.ann-people{max-height:230px;overflow:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:8px;padding:8px}
+.ann-group-list{margin:14px 0}
+.signin-card .ann-people label{display:flex;gap:8px;align-items:center;min-height:44px;margin:0;padding:8px;overflow-wrap:anywhere}
+.ann-people label:hover{background:#eef3f8}
+.ann-file{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line);min-width:0}
+.ann-file strong{flex:1;min-width:0;overflow-wrap:anywhere}
+.ann-file .event-small{margin:0}
+.ann-file .action{width:auto}
+.ann-upload{background:#f4f6f8;padding:12px;border-radius:8px;margin:14px 0}
+.signin-card input[type=file]{min-width:0;max-width:100%;overflow:hidden}
+.ann-comments-list{list-style:none;padding:0;margin:0 0 16px}
+.ann-comments-list li{border-bottom:1px solid var(--line);padding:10px 0;display:grid;gap:5px}
+.ann-comments-list li>*{margin:0!important;overflow-wrap:anywhere}
+@media(max-width:600px){.announcement-list{grid-template-columns:minmax(0,1fr)}.announcement-card{padding:15px}.ann-file .secondary-button,.ann-file .action{width:100%}.ann-file strong{flex-basis:100%}.announcement-detail{padding:14px}.ann-people{max-height:200px}}
