@@ -15,7 +15,7 @@ async function request(path,body,access="",method="POST"){
 }
 async function api(action,body={}){return request("/functions/v1/rfe-portal",{action,...body},token)}
 async function run(form,fn){const buttons=[...form.querySelectorAll("button")];buttons.forEach(b=>b.disabled=true);status();try{await fn()}catch(e){if(e.code===401&&token){reset();status("Die Sitzung ist abgelaufen. Bitte erneut anmelden.",true)}else status(e.message||"Ein unerwarteter Fehler ist aufgetreten.",true)}finally{buttons.forEach(b=>b.disabled=false);if(me?.is_admin&&accounts.length)renderEdit()}}
-function reset(){token="";me=null;accounts=[];clearCredentials();["member","admin","password-area","logout"].forEach(x=>setHidden(x,true));setHidden("login",false);$("login").reset();$("password-form").reset();$("account-list").replaceChildren();$("account-select").replaceChildren();$("create-form").reset();$("edit-form").reset();$("portal-shell").classList.remove("wide");}
+function reset(){window.rfePlanner?.stop();token="";me=null;accounts=[];clearCredentials();["member","admin","password-area","logout"].forEach(x=>setHidden(x,true));setHidden("login",false);$("login").reset();$("password-form").reset();$("account-list").replaceChildren();$("account-select").replaceChildren();$("create-form").reset();$("edit-form").reset();$("portal-shell").classList.remove("wide");}
 function roleInput(form){return [...form.querySelectorAll('input[name="roles"]:checked')].map(e=>e.value)}
 function showProfile(){
  setHidden("login",true);setHidden("logout",false);setHidden("password-area",false);setHidden("member",me.must_change_password);setHidden("admin",!me.is_admin||me.must_change_password);
@@ -52,7 +52,7 @@ $("login").addEventListener("submit",e=>{e.preventDefault();run(e.currentTarget,
  const username=$("username").value.trim().toLowerCase(),password=$("password").value;
  if(!/^[a-z0-9]+\.[a-z0-9]+$/.test(username))throw new Error("Bitte Benutzernamen im Format vorname.nachname eingeben.");
  try{const data=await request("/auth/v1/token?grant_type=password",{email:username+"@rfe.invalid",password});token=data.access_token;const result=await api("me");me=result.account;}catch(err){reset();throw new Error("Anmeldung fehlgeschlagen. Prüfe deine Zugangsdaten oder wende dich an den Administrator.");}
- $("login").reset();showProfile();if(me.is_admin&&!me.must_change_password)await refresh();status(me.must_change_password?"Bitte ändere zuerst dein vorläufiges Passwort.":"Erfolgreich angemeldet.");
+ $("login").reset();showProfile();window.rfePlanner?.start(me);if(me.is_admin&&!me.must_change_password)await refresh();status(me.must_change_password?"Bitte ändere zuerst dein vorläufiges Passwort.":"Erfolgreich angemeldet.");
 });});
 $("logout").addEventListener("click",async()=>{const t=token;reset();try{if(t)await request("/auth/v1/logout?scope=local",undefined,t)}catch{}status("Abgemeldet.");});
 $("password-form").addEventListener("submit",e=>{e.preventDefault();run(e.currentTarget,async()=>{
