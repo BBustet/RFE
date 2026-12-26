@@ -19,3 +19,31 @@
 .signin-card .action:disabled{opacity:.55;cursor:not-allowed}
 .signin-card .notice{background:#eef3f8;border-radius:8px;padding:14px 16px;margin:24px 0 0;color:var(--navy);font-size:14px}
 @media(max-width:600px){.portal-hero{margin-bottom:36px;gap:18px;align-items:flex-start}.portal-symbol{display:none}.portal-hero h1{margin-bottom:14px}.signin-main{padding-top:36px}}
+
+[hidden]{display:none!important}
+.signin-main.wide{max-width:1120px}
+.account-header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.account-header h1{margin-bottom:20px}
+.status:empty{display:none}.status{border-radius:8px;padding:12px 14px;background:#eef3f8;color:var(--navy)!important}.status.error{background:#ffefeb;color:#9e2c22!important}
+.management-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:18px}
+.account-panel{border:1px solid var(--line);border-radius:12px;padding:20px;min-width:0}
+.signin-card h2,.signin-card h3{color:var(--navy)}
+.account-panel h3{margin-top:0}
+.signin-card input:not([type=checkbox]),.signin-card select{background:#fff;color:var(--ink)}
+.signin-card select{width:100%;border:1px solid #c5cfd7;border-radius:8px;padding:13px;font:inherit;margin-bottom:18px}
+.roles{border:1px solid var(--line);border-radius:8px;padding:13px;margin:0 0 16px}
+.roles legend{font-weight:650;color:var(--navy)}
+.signin-card .roles label,.signin-card .checkbox-label{display:flex;align-items:center;gap:9px;font-weight:500;line-height:1.4;margin:8px 0}
+.signin-card input[type=checkbox]{width:18px;height:18px;margin:0;accent-color:var(--navy);flex:none}
+.secondary-button{font:inherit;border:1px solid #c5cfd7;border-radius:8px;padding:10px 14px;background:white;color:var(--navy);cursor:pointer;font-weight:650;white-space:nowrap}
+.secondary-button:hover{background:#edf0f3}
+.reset-button{margin-top:10px;width:100%}
+.account-panel .action{margin-top:12px}
+.account-list{list-style:none;padding:0;margin:0;border-top:1px solid var(--line)}
+.account-list li{padding:14px 0;border-bottom:1px solid var(--line);display:grid;gap:6px;overflow-wrap:anywhere}
+.account-list span{font-size:14px;color:#576978}
+.credentials{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere}
+.password-panel{border-top:1px solid var(--line);padding-top:18px;margin-top:30px}
+#password-form{max-width:480px}
+.password-hint{font-size:13px;margin-top:-8px!important}
+@media(max-width:600px){.account-header{align-items:flex-start;flex-wrap:wrap}.signin-main.wide{padding-left:12px;padding-right:12px}}
