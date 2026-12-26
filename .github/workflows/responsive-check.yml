@@ -1,0 +1,36 @@
+name: RFE Responsive Check
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '**.html'
+      - '**.css'
+      - '**.js'
+      - 'tests/**'
+      - '.github/workflows/responsive-check.yml'
+  pull_request:
+    paths:
+      - '**.html'
+      - '**.css'
+      - '**.js'
+      - 'tests/**'
+      - '.github/workflows/responsive-check.yml'
+permissions:
+  contents: read
+jobs:
+  viewports:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout exact commit
+        run: |
+          git init .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          git fetch --depth=1 origin "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+      - name: Install pinned browser test dependency
+        run: |
+          npm install --no-save --no-package-lock --ignore-scripts playwright@1.62.1
+          npx --no-install playwright install --with-deps chromium
+      - name: Test smartphone, tablet and desktop layouts
+        run: node tests/responsive.cjs
