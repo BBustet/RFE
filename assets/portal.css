@@ -1,0 +1,21 @@
+/* Public portal landing and sign-in page; independent of Mission 100. */
+.portal-hero{display:flex;align-items:center;justify-content:space-between;gap:32px;background:var(--navy);color:#fff;border-radius:16px;padding:clamp(26px,5vw,54px);box-shadow:0 12px 30px #082e5014;margin-bottom:48px}
+.portal-hero h1{color:#fff;font-size:clamp(34px,6vw,64px);line-height:1.04;margin:0 0 16px}
+.portal-hero p{color:#e4edf4;line-height:1.55;margin:0 0 26px;max-width:45ch}
+.portal-hero .action{background:#fff;color:var(--navy);white-space:nowrap}
+.portal-hero .action:hover{background:#e8edf1}
+.portal-symbol{display:grid;place-items:center;flex:none;width:clamp(104px,17vw,184px);aspect-ratio:1;border:1px solid #ffffff50;border-radius:22px;background:#ffffff0b}
+.portal-symbol svg{width:53%;height:53%;stroke:#fff;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.section-heading{color:var(--navy);font-size:clamp(25px,3vw,34px);line-height:1.2;letter-spacing:-.03em;margin:0 0 22px}
+.signin-main{max-width:580px;padding-top:64px;padding-bottom:72px}
+.back-link{display:inline-block;color:var(--navy);font-weight:650;margin-bottom:22px;text-decoration:none}
+.back-link:hover{text-decoration:underline}
+.signin-card{background:white;border:1px solid var(--line);border-radius:16px;box-shadow:0 10px 32px #082e5009;padding:clamp(24px,5vw,40px)}
+.signin-card h1{font-size:clamp(30px,5vw,40px);line-height:1.15;letter-spacing:-.035em;color:var(--navy);margin:0 0 12px}
+.signin-card p{color:#576978;line-height:1.55;margin:0 0 24px}
+.signin-card label{display:block;color:var(--ink);font-weight:650;margin-bottom:7px}
+.signin-card input{width:100%;border:1px solid #c5cfd7;border-radius:8px;padding:13px 14px;font:inherit;margin-bottom:18px;background:#f4f6f8}
+.signin-card .action{width:100%}
+.signin-card .action:disabled{opacity:.55;cursor:not-allowed}
+.signin-card .notice{background:#eef3f8;border-radius:8px;padding:14px 16px;margin:24px 0 0;color:var(--navy);font-size:14px}
+@media(max-width:600px){.portal-hero{margin-bottom:36px;gap:18px;align-items:flex-start}.portal-symbol{display:none}.portal-hero h1{margin-bottom:14px}.signin-main{padding-top:36px}}
