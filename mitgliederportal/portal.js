@@ -1,0 +1,71 @@
+// Public key is intentionally publishable; all administrative operations run on the server.
+const URL="https://jidfudrhcifplvzzostl.supabase.co", KEY="sb_publishable_BeLSDHko18lPx61DuG0I0g_BOG4T0oc";
+const $=id=>document.getElementById(id);
+let token="", me=null, accounts=[];
+const roleLabels={vorstand:"Vorstand",aktiv:"Aktives Mitglied",unterstuetzer:"Unterstützer"};
+const setHidden=(id,hidden)=>{$(id).hidden=hidden};
+function status(message="",error=false){$("status").textContent=message;$("status").classList.toggle("error",error);}
+function disclose(data){$("credentials").hidden=false;$("credentials").textContent="Benutzername: "+data.username+"\nVorläufiges Passwort: "+data.temporary_password+"\nBitte sicher weitergeben. Das Passwort wird nur jetzt angezeigt."}
+function clearCredentials(){$("credentials").hidden=true;$("credentials").textContent=""}
+async function request(path,body,access="",method="POST"){
+ const headers={"Content-Type":"application/json",apikey:KEY};if(access)headers.Authorization="Bearer "+access;
+ const res=await fetch(URL+path,{method,headers,...(body===undefined?{}:{body:JSON.stringify(body)}),cache:"no-store"});
+ let data={};try{data=await res.json()}catch{}
+ if(!res.ok){const e=new Error(data?.error&&typeof data.error==="string"?data.error:"Die Anfrage konnte nicht ausgeführt werden.");e.code=res.status;throw e;}return data;
+}
+async function api(action,body={}){return request("/functions/v1/rfe-portal",{action,...body},token)}
+async function run(form,fn){const buttons=[...form.querySelectorAll("button")];buttons.forEach(b=>b.disabled=true);status();try{await fn()}catch(e){if(e.code===401&&token){reset();status("Die Sitzung ist abgelaufen. Bitte erneut anmelden.",true)}else status(e.message||"Ein unerwarteter Fehler ist aufgetreten.",true)}finally{buttons.forEach(b=>b.disabled=false)}}
+function reset(){token="";me=null;accounts=[];clearCredentials();["member","admin","password-area","logout"].forEach(x=>setHidden(x,true));setHidden("login",false);$("login").reset();$("password-form").reset();$("account-list").replaceChildren();$("account-select").replaceChildren();$("create-form").reset();$("edit-form").reset();$("portal-shell").classList.remove("wide");}
+function roleInput(form){return [...form.querySelectorAll('input[name="roles"]:checked')].map(e=>e.value)}
+function showProfile(){
+ setHidden("login",true);setHidden("logout",false);setHidden("password-area",false);setHidden("member",me.must_change_password);setHidden("admin",!me.is_admin||me.must_change_password);
+ $("portal-title").textContent=me.must_change_password?"Passwort festlegen":"Mitgliederportal";
+ $("welcome").textContent=me.first_name+" "+me.last_name;
+ $("my-roles").textContent=[...(me.is_admin?["Administrator"]:[]),...me.roles.map(r=>roleLabels[r])].join(" · ")||"Mitglied";
+ $("password-title").textContent=me.must_change_password?"Vorläufiges Passwort ändern":"Passwort ändern";
+ $("owner-admin-create").hidden=me.username!=="christian.heinz";
+ $("portal-shell").classList.toggle("wide",me.is_admin&&!me.must_change_password);
+}
+function selected(){return accounts.find(a=>a.user_id===$("account-select").value)}
+function renderEdit(){
+ const a=selected();$("edit-form").hidden=!a;if(!a)return;
+ $("edit-name").textContent=a.first_name+" "+a.last_name+" · "+a.username;
+ $("edit-form").querySelectorAll('input[name="roles"]').forEach(x=>x.checked=a.roles.includes(x.value));
+ $("edit-admin").checked=a.is_admin;$("edit-active").checked=a.active;
+ $("edit-admin").disabled=me.username!=="christian.heinz"||a.user_id===me.user_id||a.username==="christian.heinz";
+ $("edit-active").disabled=a.user_id===me.user_id||a.username==="christian.heinz";
+ $("reset-password").disabled=a.user_id===me.user_id||(a.is_admin&&me.username!=="christian.heinz");
+}
+async function refresh(){
+ const data=await api("list");accounts=data.accounts||[];
+ const prev=$("account-select").value;
+ $("account-list").replaceChildren();$("account-select").replaceChildren();
+ for(const a of accounts){
+  const row=document.createElement("li"),name=document.createElement("strong"),description=document.createElement("span");
+  name.textContent=a.first_name+" "+a.last_name;description.textContent=[a.username,...(a.is_admin?["Administrator"]:[]),...a.roles.map(r=>roleLabels[r]),a.active?"Aktiviert":"Deaktiviert"].join(" · ");
+  row.append(name,description);$("account-list").append(row);
+  const opt=document.createElement("option");opt.value=a.user_id;opt.textContent=a.username;$("account-select").append(opt);
+ }
+ if(accounts.some(a=>a.user_id===prev))$("account-select").value=prev;renderEdit();
+}
+$("login").addEventListener("submit",e=>{e.preventDefault();run(e.currentTarget,async()=>{
+ const username=$("username").value.trim().toLowerCase(),password=$("password").value;
+ if(!/^[a-z0-9]+\.[a-z0-9]+$/.test(username))throw new Error("Bitte Benutzernamen im Format vorname.nachname eingeben.");
+ try{const data=await request("/auth/v1/token?grant_type=password",{email:username+"@rfe.invalid",password});token=data.access_token;const result=await api("me");me=result.account;}catch(err){reset();throw new Error("Anmeldung fehlgeschlagen. Prüfe deine Zugangsdaten oder wende dich an den Administrator.");}
+ $("login").reset();showProfile();if(me.is_admin&&!me.must_change_password)await refresh();status(me.must_change_password?"Bitte ändere zuerst dein vorläufiges Passwort.":"Erfolgreich angemeldet.");
+});});
+$("logout").addEventListener("click",async()=>{const t=token;reset();try{if(t)await request("/auth/v1/logout?scope=local",undefined,t)}catch{}status("Abgemeldet.");});
+$("password-form").addEventListener("submit",e=>{e.preventDefault();run(e.currentTarget,async()=>{
+ if($("new-password").value!==$("confirm-password").value)throw new Error("Die neuen Passwörter stimmen nicht überein.");
+ await api("changePassword",{current:$("current-password").value,password:$("new-password").value});
+ reset();status("Passwort geändert. Bitte mit dem neuen Passwort anmelden.");
+});});
+$("create-form").addEventListener("submit",e=>{e.preventDefault();run(e.currentTarget,async()=>{
+ clearCredentials();const data=await api("create",{first_name:$("first-name").value,last_name:$("last-name").value,roles:roleInput(e.currentTarget),is_admin:$("create-admin").checked});
+ $("create-form").reset();disclose(data);status("Benutzerkonto angelegt.");await refresh();
+});});
+$("account-select").addEventListener("change",()=>{clearCredentials();renderEdit()});
+$("edit-form").addEventListener("submit",e=>{e.preventDefault();run(e.currentTarget,async()=>{
+ const a=selected();if(!a)return;clearCredentials();await api("update",{user_id:a.user_id,roles:roleInput(e.currentTarget),is_admin:$("edit-admin").checked,active:$("edit-active").checked});status("Benutzerkonto gespeichert.");await refresh();
+});});
+$("reset-password").addEventListener("click",()=>{const a=selected();if(!a||!confirm("Passwort für "+a.username+" zurücksetzen?"))return;run($("edit-form"),async()=>{clearCredentials();const data=await api("reset",{user_id:a.user_id});disclose(data);status("Passwort zurückgesetzt.");await refresh();});});
