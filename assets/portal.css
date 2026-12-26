@@ -47,3 +47,42 @@
 #password-form{max-width:480px}
 .password-hint{font-size:13px;margin-top:-8px!important}
 @media(max-width:600px){.account-header{align-items:flex-start;flex-wrap:wrap}.signin-main.wide{padding-left:12px;padding-right:12px}}
+
+/* Responsive portal: maintain legibility and comfortable touch targets at every width. */
+.portal-hero>div:first-child,.signin-card,.management-grid,.account-panel,.project-content,.brand>div{min-width:0}
+.portal-hero h1,.signin-card h1,.section-heading,.project-content h2,.account-panel h3{overflow-wrap:anywhere}
+.portal-hero .action,.signin-card .action,.secondary-button{min-height:44px;white-space:normal;line-height:1.35;text-align:center;max-width:100%}
+.signin-card input:not([type=checkbox]),.signin-card select{min-height:48px;font-size:16px;max-width:100%;min-width:0}
+.signin-card fieldset{min-width:0}
+.signin-card :is(input,select):focus-visible{outline:3px solid #4898cf;outline-offset:2px}
+.signin-card .roles label,.signin-card .checkbox-label{min-height:44px;padding:8px 0;margin:0;cursor:pointer}
+.signin-card input[type=checkbox]{width:22px;height:22px}
+.back-link{display:inline-flex;align-items:center;min-height:44px;margin-bottom:12px}
+.account-header .secondary-button{flex:none}
+.signin-card .account-list strong,.account-list span,.credentials{overflow-wrap:anywhere}
+@media(min-width:601px) and (max-width:900px){
+ .portal-main{padding-top:48px;padding-bottom:48px}
+ .portal-hero{padding:32px}
+ .signin-main.wide{padding-left:24px;padding-right:24px}
+ .signin-main.wide .signin-card{padding:28px}
+}
+@media(max-width:600px){
+ .portal-main,.signin-main{padding-top:28px;padding-bottom:40px}
+ .portal-hero{display:block;padding:clamp(20px,5vw,28px);margin-bottom:30px}
+ .portal-main .portal-hero h1{font-size:clamp(26px,8.5vw,38px);line-height:1.1;margin-bottom:14px}
+ .portal-hero .action,.project-content .action{width:100%;gap:10px;justify-content:center;min-height:48px}
+ .project-art .wordmark{font-size:clamp(30px,10vw,55px)}
+ .brand{gap:10px}.brand-name{overflow-wrap:anywhere}
+ .signin-main,.signin-main.wide{padding-left:14px;padding-right:14px}
+ .signin-card{padding:clamp(16px,5vw,24px)}
+ .signin-card h1{font-size:clamp(25px,7vw,34px);line-height:1.12}
+ .account-header{gap:8px;align-items:baseline}
+ .account-header .secondary-button{min-height:44px}
+ .management-grid{grid-template-columns:minmax(0,1fr);gap:14px}
+ .account-panel{padding:16px}
+ .signin-card .action,.reset-button{min-height:48px}
+ .account-list li{padding:16px 0}
+ .password-panel{margin-top:24px}
+}
+@media(max-width:360px){.signin-main,.signin-main.wide{padding-left:10px;padding-right:10px}.account-panel{padding:12px}.roles{padding:10px}.portal-hero{padding:20px}.portal-hero .action{font-size:15px}}
+@media(pointer:coarse){.action,.secondary-button{min-height:48px}.signin-card .roles label,.signin-card .checkbox-label{min-height:48px}}
