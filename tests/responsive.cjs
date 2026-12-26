@@ -12,12 +12,13 @@ const files={
  '/RFE/mission100/presentation.css':'mission100/presentation.css','/RFE/mission100/presentation.js':'mission100/presentation.js','/RFE/mission100/startbild.webp':'mission100/startbild.webp'
 };
 const fake={user_id:"test",first_name:"Test",last_name:"Administrator",username:"test.administrator",roles:["vorstand","aktiv"],is_admin:true,is_owner:true,active:true,must_change_password:false};
+const demoEvent={id:"test-event",title:"Testprobe",kind:"probe",event_date:"2099-12-01",starts:"18:00:00",ends:null,response_deadline:"2099-11-25T18:00:00",maybe_cutoff:"2099-11-28T18:00:00",groups:["aktiv"],eligible:true,my_answer:"maybe",maybe_overdue:false,venue:"Testort"};
 async function main(){
  const browser=await chromium.launch();
  try{
   for(const [w,h,touch] of [[320,568,true],[390,844,true],[768,1024,true],[1024,768,true],[1440,900,false]]){
    const context=await browser.newContext({viewport:{width:w,height:h},isMobile:touch,hasTouch:touch,deviceScaleFactor:1});
-   const page=await context.newPage();
+   const page=await context.newPage();let locked=false,pending=false,approved=false,responded=false;page.on("dialog",d=>d.accept());
    await page.route('**/*',async r=>{
     const u=new URL(r.request().url());
     if(u.hostname==="bbustet.github.io"){
@@ -29,7 +30,17 @@ async function main(){
     const headers={"access-control-allow-origin":"https://bbustet.github.io","access-control-allow-headers":"apikey,authorization,content-type","access-control-allow-methods":"POST, OPTIONS","content-type":"application/json"};
     if(r.request().method()==="OPTIONS")return r.fulfill({status:204,headers});
     if(u.pathname==="/auth/v1/token")return r.fulfill({headers,body:JSON.stringify({access_token:"test-only"})});
-    if(u.pathname==="/functions/v1/rfe-portal"){const input=r.request().postDataJSON();return r.fulfill({headers,body:JSON.stringify(input.action==="me"?{account:fake}:input.action==="list"?{accounts:[fake]}:input.action==="events.list"?{events:[],notices:[],can_manage:true}:{ok:true})});}
+    if(u.pathname==="/functions/v1/rfe-portal"){
+     const input=r.request().postDataJSON();let result={ok:true};
+     if(input.action==="me")result={account:fake};
+     else if(input.action==="list")result={accounts:[fake]};
+     else if(input.action==="events.list")result={events:[{...demoEvent,my_answer:approved?"no":responded?"yes":"maybe"}],notices:[],overdue:[],can_manage:true};
+     else if(input.action==="events.detail")result={eligible:true,can_manage:true,can_direct:!locked,can_request:locked&&!pending&&!approved,allow_maybe:!locked,maybe_cutoff:demoEvent.maybe_cutoff,own_answer:approved?"no":responded?"yes":"maybe",pending_id:pending?"test-request":null,participants:[{user_id:"test",name:"Test Administrator",answer:approved?"no":responded?"yes":"maybe",overdue:false},{user_id:"test2",name:"Test Mitglied",answer:"no",overdue:false}],requests:pending?[{id:"test-request",user_id:"test",name:"Test Administrator",desired:"no",status:"pending",reason:""}]:[]};
+     else if(input.action==="events.respond"){responded=true;locked=true;}
+     else if(input.action==="events.request"){pending=true;}
+     else if(input.action==="events.decide"){pending=false;approved=true;}
+     return r.fulfill({headers,body:JSON.stringify(result)});
+    }
     return r.fulfill({status:404,body:""});
    });
    const check=async label=>{
@@ -41,12 +52,15 @@ async function main(){
    await page.getByRole("link",{name:"Zum Mitgliederportal"}).click();await check("login "+w);
    await page.locator("#username").fill("test.administrator");await page.locator("#password").fill("mock-only-password");
    await page.getByRole("button",{name:"Anmelden",exact:true}).click();
-   await page.locator("#dashboard").waitFor({state:"visible"});await check("dashboard "+w);await page.getByRole("button",{name:"Termine",exact:true}).click();await page.locator("#event-new").waitFor({state:"visible"});await check("events "+w);await page.locator("#event-calendar-mode").click();await check("calendar "+w);await page.locator("#event-new").click();await page.locator("#event-title-input").fill("Testprobe");await page.locator("#event-form input[name=event-groups]").first().check();await check("event editor "+w);await page.locator("#event-cancel").click();await page.getByRole("button",{name:"Benutzerverwaltung",exact:true}).click();await page.locator("#admin").waitFor({state:"visible"});await page.locator("#account-select option").first().waitFor({state:"attached"});
+   await page.locator("#dashboard").waitFor({state:"visible"});await check("dashboard "+w);await page.getByRole("button",{name:"Termine",exact:true}).click();await page.locator("#event-new").waitFor({state:"visible"});await check("events "+w);await page.locator("#event-calendar-mode").click();await check("calendar "+w);await page.locator("#event-new").click();assert.equal(await page.locator("#event-end").getAttribute("required"),null);await page.locator("#event-title-input").fill("Testprobe");await page.locator("#event-form input[name=event-groups]").first().check();await check("event editor "+w);await page.locator("#event-cancel").click();await page.locator("#event-list-mode").click();assert.ok((await page.locator(".event-date-line").first().textContent()).includes("18:00 Uhr"));await page.locator(".participation summary").first().click();await page.locator(".participant-list").waitFor({state:"visible"});await check("participants "+w);
+   await page.locator(".participation-panel form").first().locator("select").selectOption("yes");await page.locator(".participation-panel form").first().getByRole("button",{name:"Rückmeldung speichern"}).click();
+   await page.getByRole("button",{name:"Änderung anfragen",exact:true}).waitFor();await page.locator(".participation-panel form").first().locator("select").selectOption("no");await page.getByRole("button",{name:"Änderung anfragen",exact:true}).click();await page.getByRole("button",{name:"Genehmigen",exact:true}).waitFor();await check("change request "+w);await page.getByRole("button",{name:"Genehmigen",exact:true}).click();await page.getByText("Aktuell: Absage",{exact:true}).waitFor();assert.ok(responded&&approved);
+   await page.getByRole("button",{name:"Benutzerverwaltung",exact:true}).click();await page.locator("#admin").waitFor({state:"visible"});await page.locator("#account-select option").first().waitFor({state:"attached"});
    await check("admin "+w);
    await page.locator("#create-form input[name=roles]").first().check();
    assert.ok(await page.locator("#create-form input[name=roles]").first().isChecked());
    if(touch){await page.goto("https://bbustet.github.io/RFE/mission100/");await page.locator("#touchSettings").click();assert.ok(await page.locator("#settings").evaluate(e=>e.open));await check("mission dialog "+w);}
-   console.log(w+"x"+h+": home, login, dashboard, calendar, event editor, admin"+(touch?", touch settings":"")+" passed");
+   console.log(w+"x"+h+": home, login, dashboard, calendar, optional end, responses, requests, admin"+(touch?", touch settings":"")+" passed");
    await context.close();
   }
  }finally{await browser.close()}
