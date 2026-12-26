@@ -18,7 +18,7 @@ async function main(){
  try{
   for(const [w,h,touch] of [[320,568,true],[390,844,true],[768,1024,true],[1024,768,true],[1440,900,false]]){
    const context=await browser.newContext({viewport:{width:w,height:h},isMobile:touch,hasTouch:touch,deviceScaleFactor:1});
-   const page=await context.newPage();let locked=false,pending=false,approved=false,responded=false,receipt=false,commented=false,uploaded=false,memberSaved=false;page.on("dialog",d=>d.accept());
+   const page=await context.newPage();let locked=false,pending=false,approved=false,responded=false,receipt=false,commented=false,uploaded=false,memberSaved=false,deleted=false,cancelDelete=true;page.on("dialog",d=>{if(d.message().startsWith("Mitteilung endgültig löschen")&&cancelDelete){cancelDelete=false;return d.dismiss()}return d.accept()});
    await page.route('**/*',async r=>{
     const u=new URL(r.request().url());
     if(u.hostname==="bbustet.github.io"){
@@ -41,8 +41,9 @@ async function main(){
      else if(input.action==="events.respond"){responded=true;locked=true;}
      else if(input.action==="events.request"){pending=true;}
      else if(input.action==="events.decide"){pending=false;approved=true;}
-     else if(input.action==="announcements.list")result={can_manage:true,people:[{id:"test",name:"Test Administrator"}],messages:[{id:"ann-test",title:"Testmitteilung",preview:"Test only",publish_at:"2026-01-01T10:00:00Z",pinned:true,published:true,is_recipient:true,unread:!receipt,require_receipt:true,confirmed:receipt,allow_comments:true,author:"Test"}]};
+     else if(input.action==="announcements.list")result={can_manage:true,people:[{id:"test",name:"Test Administrator"}],messages:deleted?[]:[{id:"ann-test",title:"Testmitteilung",preview:"Test only",publish_at:"2026-01-01T10:00:00Z",pinned:true,published:true,is_recipient:true,unread:!receipt,require_receipt:true,confirmed:receipt,allow_comments:true,author:"Test"}]};
      else if(input.action==="announcements.detail")result={message:{id:"ann-test",title:"Testmitteilung",body:"Test only",publish_at:"2026-01-01T10:00:00Z",publish_local:"2026-01-01T11:00",pinned:true,published:true,is_recipient:true,require_receipt:true,confirmed:receipt,allow_comments:true,audience_all:true,groups:[],recipients:[]},files:uploaded?[{id:"test-file",name:"test.txt",size_bytes:4,ready:true}]:[],comments:commented?[{author:"Test",body:"Testkommentar",created_at:"2026-01-01T10:00:00Z"}]:[],receipts:[{name:"Test Administrator",confirmed_at:receipt?"2026-01-01T10:01:00Z":null}]};
+     else if(input.action==="announcements.delete"){assert.equal(input.confirmed,true);assert.equal(input.id,"ann-test");deleted=true;uploaded=false;commented=false;receipt=false;}
      else if(input.action==="announcements.confirm"){receipt=true;}
      else if(input.action==="announcements.comment"){commented=true;}
      else if(input.action==="announcements.upload"){uploaded=true;}
@@ -66,6 +67,7 @@ async function main(){
    await page.getByRole("button",{name:"Mitteilungen",exact:true}).click();
    await page.getByRole("button",{name:"Mitteilung öffnen",exact:true}).first().click();await page.getByRole("button",{name:"Gelesen bestätigen",exact:true}).waitFor();await check("announcement detail "+w);await page.getByRole("button",{name:"Gelesen bestätigen",exact:true}).click();await page.getByText("Lesebestätigung erteilt.",{exact:true}).waitFor();await page.getByLabel("Kommentar schreiben").fill("Testkommentar");await page.getByRole("button",{name:"Kommentar senden"}).click();await page.getByText("Testkommentar",{exact:true}).waitFor();
    await page.getByRole("button",{name:"Mitteilung erstellen",exact:false}).click();await page.locator("#ann-subject").fill("Test");await page.locator("#ann-body").fill("Test only");await page.locator("#ann-all").uncheck();await page.locator("#ann-form input[name=ann-groups]").first().check();await check("announcement editor "+w);await page.locator("#ann-files").setInputFiles({name:"test.txt",mimeType:"text/plain",buffer:Buffer.from("test")});await page.getByRole("button",{name:"Mitteilung speichern",exact:true}).click();await page.getByText("test.txt",{exact:true}).waitFor();assert.ok(receipt&&commented&&uploaded);
+   await page.getByRole("button",{name:"Mitteilung bearbeiten",exact:true}).click();await page.locator("#ann-delete").waitFor();await check("announcement delete "+w);await page.locator("#ann-delete").click();assert.equal(deleted,false);await page.locator("#ann-delete").click();await page.getByText("Keine Mitteilungen vorhanden.",{exact:true}).waitFor();assert.ok(deleted&&!receipt&&!commented&&!uploaded);
    await page.getByRole("button",{name:"Mitglieder",exact:true}).click();await page.locator(".member-card").first().waitFor();await check("members "+w);assert.equal(await page.locator(".member-card").count(),1);
    await page.locator("#members-inactive").check();assert.equal(await page.locator(".member-card").count(),2);await page.locator("#members-inactive").uncheck();
    await page.locator("#members-own").click();await page.locator("#mem-instrument").fill("Trommel");await page.locator("#mem-add").click();await check("member editor "+w);await page.getByRole("button",{name:"Profil speichern",exact:true}).click();await page.getByText("Fanfare · Trommel",{exact:true}).waitFor();assert.ok(memberSaved);
@@ -75,7 +77,7 @@ async function main(){
    await page.locator("#create-form input[name=roles]").first().check();
    assert.ok(await page.locator("#create-form input[name=roles]").first().isChecked());
    if(touch){await page.goto("https://bbustet.github.io/RFE/mission100/");await page.locator("#touchSettings").click();assert.ok(await page.locator("#settings").evaluate(e=>e.open));await check("mission dialog "+w);}
-   console.log(w+"x"+h+": home, login, dashboard, calendar, optional end, responses, requests, announcements, members, export, admin"+(touch?", touch settings":"")+" passed");
+   console.log(w+"x"+h+": home, login, dashboard, calendar, optional end, responses, requests, announcements, deletion, members, export, admin"+(touch?", touch settings":"")+" passed");
    await context.close();
   }
  }finally{await browser.close()}

@@ -1,7 +1,7 @@
 // Announcements. All audience and file checks are enforced by the authenticated server API.
 (()=>{
  const el=id=>document.getElementById(id);
- let account=null, data={messages:[],people:[],can_manage:false}, activeId=null, editId=null, editPeople=new Set(), epoch=0;
+ let account=null, data={messages:[],people:[],can_manage:false}, activeId=null, editId=null, editPeople=new Set(), epoch=0, deletingId=null;
  const types={jpg:"image/jpeg",jpeg:"image/jpeg",png:"image/png",webp:"image/webp",gif:"image/gif",pdf:"application/pdf",docx:"application/vnd.openxmlformats-officedocument.wordprocessingml.document",xlsx:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",txt:"text/plain"};
  const roleNames={vorstand:"Vorstand",aktiv:"Aktive Mitglieder",unterstuetzer:"Unterstützer"};
  function node(tag,text,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n}
@@ -10,7 +10,7 @@
  function err(e){if(!account)return;if(e.code===401){reset();status("Bitte erneut anmelden.",true)}else status(e.message||"Mitteilungen konnten nicht geladen werden.",true)}
  async function load(){const stamp=epoch;const res=await api("announcements.list");if(!account||stamp!==epoch)return;data={messages:res.messages||[],people:res.people||[],can_manage:!!res.can_manage};renderList();renderNotices()}
  function renderNotices(){
-  const target=el("announcement-notices");target.replaceChildren();const unseen=data.messages.filter(m=>m.published&&m.is_recipient&&(m.unread||(m.require_receipt&&!m.confirmed)));
+  const target=el("announcement-notices");target.replaceChildren();const unseen=data.messages.filter(m=>!m.deleting&&m.published&&m.is_recipient&&(m.unread||(m.require_receipt&&!m.confirmed)));
   for(const m of unseen){const row=node("div",undefined,"notice-row");row.append(node("span",(m.require_receipt&&!m.confirmed?"Lesebestätigung offen: ":"Neue Mitteilung: ")+m.title),button("Öffnen",()=>{el("portal-nav").querySelector('[data-view="announcements"]').click();openDetail(m.id)}));target.append(row)}
  }
  function renderList(){
@@ -18,7 +18,8 @@
   if(!data.messages.length){list.append(node("p","Keine Mitteilungen vorhanden.","empty-state"));return}
   for(const m of data.messages){const row=node("article",undefined,"announcement-card"+(m.unread&&m.published&&m.is_recipient?" ann-unread":""));const top=node("div",undefined,"announcement-top");
    const meta=node("div",undefined,"announcement-badges");
-   if(m.pinned)meta.append(node("span","Angeheftet","event-kind"));
+   if(m.deleting)meta.append(node("span","Löschung ausstehend","event-kind"));
+   if(m.pinned&&!m.deleting)meta.append(node("span","Angeheftet","event-kind"));
    if(!m.published)meta.append(node("span","Geplant","event-kind"));
    if(m.published&&m.is_recipient&&m.unread)meta.append(node("span","Neu","event-kind"));
    if(m.is_recipient&&m.require_receipt&&!m.confirmed&&m.published)meta.append(node("span","Bestätigung offen","event-kind"));
@@ -31,11 +32,25 @@
   if(!holder.children.length)holder.append(node("p","Keine Benutzer gefunden.","event-small"));
  }
  function audience(){el("ann-audience").hidden=el("ann-all").checked}
- function closeEditor(){editId=null;editPeople.clear();el("ann-form").reset();el("ann-publish").disabled=false;el("ann-editor").hidden=true;}
+ function closeEditor(){editId=null;editPeople.clear();el("ann-form").reset();el("ann-publish").disabled=false;el("ann-editor").hidden=true;el("ann-delete").hidden=true;}
  function openEditor(m=null){
-  if(!data.can_manage)return;closeEditor();editId=m?.id||null;el("ann-editor-title").textContent=m?"Mitteilung bearbeiten":"Mitteilung erstellen";
+  if(!data.can_manage||m?.deleting)return;closeEditor();editId=m?.id||null;el("ann-delete").hidden=!editId;el("ann-editor-title").textContent=m?"Mitteilung bearbeiten":"Mitteilung erstellen";
   if(m){el("ann-subject").value=m.title;el("ann-body").value=m.body;el("ann-all").checked=m.audience_all;el("ann-publish").value=m.publish_local||"";el("ann-publish").disabled=!!m.published;el("ann-pinned").checked=m.pinned;el("ann-receipt").checked=m.require_receipt;el("ann-comments").checked=m.allow_comments;editPeople=new Set(m.recipients||[]);el("ann-form").querySelectorAll('[name="ann-groups"]').forEach(x=>x.checked=(m.groups||[]).includes(x.value))}
   el("ann-person-search").value="";audience();renderPeople();el("ann-editor").hidden=false;el("ann-editor").scrollIntoView({block:"start"});el("ann-subject").focus();
+ }
+ async function deleteAnnouncement(id,control){
+  if(!account||!data.can_manage||!id||deletingId)return;
+  if(!confirm("Mitteilung endgültig löschen? Auch alle Kommentare, Lesebestätigungen und Dateianhänge werden gelöscht. Dies kann nicht rückgängig gemacht werden."))return;
+  const stamp=epoch;deletingId=id;control.disabled=true;
+  const form=el("ann-form"),submit=form.querySelector('button[type="submit"]');submit.disabled=true;
+  try{
+   await api("announcements.delete",{id,confirmed:true});
+   if(stamp!==epoch||!account)return;
+   closeEditor();if(activeId===id)closeDetail();await load();status("Mitteilung gelöscht.");
+  }catch(e){
+   if(stamp!==epoch||!account)return;
+   closeEditor();await openDetail(id,{scroll:false});err(e);
+  }finally{if(stamp===epoch){deletingId=null;control.disabled=false;submit.disabled=false;}}
  }
  function fileMime(file){const ext=file.name.split(".").pop().toLowerCase();return types[ext]||""}
  function validateFiles(files){if(files.length>5)throw Error("Maximal fünf Anhänge pro Mitteilung.");for(const file of files){if(!fileMime(file))throw Error("Nicht unterstützter Dateityp: "+file.name);if(!file.size||file.size>5*1024*1024)throw Error("Die Datei "+file.name+" darf maximal 5 MB groß sein.")}}
@@ -48,6 +63,11 @@
  }
  function renderDetail(info){
   const m=info.message,target=el("ann-detail");target.replaceChildren();const top=node("div",undefined,"module-heading");top.append(node("h3",m.title),button("Schließen",closeDetail));target.append(top);
+  if(m.deleting){
+   target.append(node("p","Die Löschung wurde begonnen. Bitte erneut versuchen, um die Anhänge und die Mitteilung endgültig zu entfernen.","notice"));
+   if(data.can_manage)target.append(button("Löschung erneut versuchen",ev=>deleteAnnouncement(m.id,ev.currentTarget),"secondary-button danger-button"));
+   return;
+  }
   target.append(node("p",(m.published?"Veröffentlicht: ":"Geplant: ")+date(m.publish_at),"event-small"),node("p",m.body,"announcement-body"));
   if(data.can_manage){const audience=m.audience_all?"Alle Portalbenutzer":[...(m.groups||[]).map(r=>roleNames[r]),...data.people.filter(x=>(m.recipients||[]).includes(x.id)).map(x=>x.name)].join(", ");target.append(node("p","Empfänger: "+audience,"event-small"),button("Mitteilung bearbeiten",()=>openEditor(m)))}
   if(m.require_receipt&&m.is_recipient){if(m.confirmed)target.append(node("p","Lesebestätigung erteilt.","notice"));else target.append(button("Gelesen bestätigen",async ev=>{ev.currentTarget.disabled=true;try{await api("announcements.confirm",{id:m.id});await openDetail(m.id,{scroll:false});status("Lesebestätigung gespeichert.")}catch(e){err(e)}}, "action compact-action"))}
@@ -64,8 +84,9 @@
   }
   if(data.can_manage&&m.require_receipt&&m.published){const receipts=info.receipts||[];target.append(node("h4","Lesebestätigungen · "+receipts.filter(x=>x.confirmed_at).length+"/"+receipts.length));const list=node("ul",undefined,"participant-list");for(const r of receipts){const li=node("li");li.append(node("strong",r.name),node("span",r.confirmed_at?"Bestätigt":"Offen","response-badge "+(r.confirmed_at?"badge-yes":"badge-open")));list.append(li)}target.append(list)}
  }
+ el("ann-delete").addEventListener("click",e=>deleteAnnouncement(editId,e.currentTarget));
  el("ann-new").addEventListener("click",()=>openEditor());el("ann-cancel").addEventListener("click",closeEditor);el("ann-all").addEventListener("change",audience);el("ann-person-search").addEventListener("input",renderPeople);
- el("ann-form").addEventListener("submit",e=>{e.preventDefault();const form=e.currentTarget;run(form,async()=>{
+ el("ann-form").addEventListener("submit",e=>{e.preventDefault();const form=e.currentTarget;if(deletingId)return;run(form,async()=>{
   const files=Array.from(el("ann-files").files||[]);validateFiles(files);
   const groups=[...form.querySelectorAll('[name="ann-groups"]:checked')].map(x=>x.value),recipients=[...editPeople],all=el("ann-all").checked;
   if(!all&&!groups.length&&!recipients.length)throw Error("Bitte Empfänger auswählen.");
@@ -73,5 +94,5 @@
   closeEditor();await load();if(files.length){try{await uploadFiles(saved.id,files)}catch(error){await openDetail(saved.id);throw Error("Mitteilung gespeichert, aber nicht alle Anhänge hochgeladen: "+error.message)}}
   await openDetail(saved.id);status("Mitteilung gespeichert.");
  })});
- window.rfeAnnouncements={start(a){account=a;if(a.must_change_password)return;epoch++;load().catch(err)},open(){if(account)load().catch(err)},stop(){epoch++;account=null;data={messages:[],people:[],can_manage:false};closeEditor();closeDetail();for(const id of ["announcements","announcement-notices","ann-list"])if(id==="announcements")el(id).hidden=true;else el(id).replaceChildren()}};
+ window.rfeAnnouncements={start(a){account=a;if(a.must_change_password)return;epoch++;load().catch(err)},open(){if(account)load().catch(err)},stop(){epoch++;account=null;deletingId=null;el("ann-delete").disabled=false;el("ann-form").querySelector('button[type="submit"]').disabled=false;data={messages:[],people:[],can_manage:false};closeEditor();closeDetail();for(const id of ["announcements","announcement-notices","ann-list"])if(id==="announcements")el(id).hidden=true;else el(id).replaceChildren()}};
 })();

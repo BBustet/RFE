@@ -92,6 +92,17 @@ Deno.serve(async req=>{
   if(typeof input.action==="string"&&input.action.startsWith("announcements.")){
    const action=input.action.slice(14);
    if(["list","save","detail","confirm","comment"].includes(action))return reply(await ann(user.id,action,input));
+   if(action==="delete"){
+    if(!me.is_admin&&!me.roles.includes("vorstand"))fail(403,"Keine Berechtigung.");
+    if(input.confirmed!==true||!uuid(input.id))fail(400,"Bitte Löschung bestätigen.");
+    const prepared=await ann(user.id,"deletePrepare",{id:input.id,confirmed:true});
+    const paths=(prepared.paths as unknown[]).map(objectPath);
+    if(paths.some(p=>!p.startsWith(String(input.id).toLowerCase()+"/")))fail(500,"Ungültiger Speicherpfad.");
+    try{
+     if(paths.length)await call("/storage/v1/object/"+bucket,"DELETE",{prefixes:paths});
+     return reply(await ann(user.id,"deleteFinish",{id:input.id,confirmed:true}));
+    }catch(e){if(e instanceof HttpError&&e.status===403)throw e;fail(502,"Löschung noch nicht abgeschlossen. Bitte erneut versuchen.");}
+   }
    if(action==="upload"){
     if(!me.is_admin&&!me.roles.includes("vorstand"))fail(403,"Keine Berechtigung.");
     const file=fileBytes(input);

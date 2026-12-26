@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="de">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><title>Mitgliederportal – Rhythmik-Fanfaren Eller</title><link rel="icon" href="../assets/logo.webp"><link rel="stylesheet" href="../assets/style.css"><link rel="stylesheet" href="../assets/portal.css?v=5"><script defer src="portal.js?v=2"></script><script defer src="events.js?v=4"></script><script defer src="announcements.js?v=1"></script><script defer src="members.js?v=1"></script></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><title>Mitgliederportal – Rhythmik-Fanfaren Eller</title><link rel="icon" href="../assets/logo.webp"><link rel="stylesheet" href="../assets/style.css"><link rel="stylesheet" href="../assets/portal.css?v=6"><script defer src="portal.js?v=2"></script><script defer src="events.js?v=4"></script><script defer src="announcements.js?v=2"></script><script defer src="members.js?v=1"></script></head>
 <body><header class="site-header"><div class="shell brand"><span class="logo" role="img" aria-label="Vereinswappen"></span><div><div class="brand-name">Rhythmik-Fanfaren Eller</div><div class="brand-location">Düsseldorf-Eller · 1957</div></div></div></header>
 <main id="portal-shell" class="shell signin-main"><a class="back-link" href="../index.html">← Zur Startseite</a>
 <section class="signin-card" aria-labelledby="portal-title">
@@ -52,7 +52,7 @@
 <label for="ann-publish">Veröffentlichen am (freiwillig)</label><input type="datetime-local" id="ann-publish"><p class="event-small">Ohne Zeitpunkt wird die Mitteilung sofort veröffentlicht. Ortszeit Düsseldorf.</p>
 <fieldset class="roles"><legend>Optionen</legend><label><input type="checkbox" id="ann-pinned"> Oben anheften</label><label><input type="checkbox" id="ann-receipt"> Lesebestätigung anfordern</label><label><input type="checkbox" id="ann-comments"> Kommentare erlauben</label></fieldset>
 <label for="ann-files">Dateianhänge (optional)</label><input type="file" id="ann-files" multiple accept=".jpg,.jpeg,.png,.gif,.webp,.pdf,.docx,.xlsx,.txt"><p class="event-small">Bis zu fünf Dateien je Mitteilung, jeweils maximal 5 MB.</p>
-<button type="submit" class="action">Mitteilung speichern</button>
+<button type="submit" class="action">Mitteilung speichern</button><button type="button" class="secondary-button danger-button" id="ann-delete" hidden>Mitteilung löschen</button>
 </form></section>
 <div id="ann-list" class="announcement-list" aria-live="polite"></div>
 <section id="ann-detail" class="account-panel announcement-detail" hidden></section>
