@@ -205,3 +205,15 @@
 .ann-comments-list li{border-bottom:1px solid var(--line);padding:10px 0;display:grid;gap:5px}
 .ann-comments-list li>*{margin:0!important;overflow-wrap:anywhere}
 @media(max-width:600px){.announcement-list{grid-template-columns:minmax(0,1fr)}.announcement-card{padding:15px}.ann-file .secondary-button,.ann-file .action{width:100%}.ann-file strong{flex-basis:100%}.announcement-detail{padding:14px}.ann-people{max-height:200px}}
+
+/* Member directory */
+.member-tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0}
+.member-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin:12px 0}
+.members-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:12px}
+.member-card{min-width:0;overflow-wrap:anywhere;display:flex;flex-direction:column;gap:8px;padding:14px}
+.member-card h3,.member-card p{margin:0}.member-card .secondary-button{align-self:flex-start;margin-top:auto}
+.member-card dl{display:grid;grid-template-columns:minmax(0,1fr);gap:3px;margin:4px 0}
+.member-card dt{font-size:.8rem;color:var(--muted,#64748b)}.member-card dd{margin:0 0 5px;white-space:pre-line}
+.member-instrument-input{display:flex;gap:8px;align-items:center}.member-instrument-input input{min-width:0;flex:1}
+.member-instruments{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.member-instruments button{max-width:100%;overflow-wrap:anywhere;text-align:left}
+@media(max-width:520px){.member-tools{grid-template-columns:1fr}.member-instrument-input{flex-wrap:wrap}.member-instrument-input input{flex-basis:100%}.member-actions{align-items:flex-start}}

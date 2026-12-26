@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="de">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><title>Mitgliederportal – Rhythmik-Fanfaren Eller</title><link rel="icon" href="../assets/logo.webp"><link rel="stylesheet" href="../assets/style.css"><link rel="stylesheet" href="../assets/portal.css?v=4"><script defer src="portal.js?v=2"></script><script defer src="events.js?v=3"></script><script defer src="announcements.js?v=1"></script></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><title>Mitgliederportal – Rhythmik-Fanfaren Eller</title><link rel="icon" href="../assets/logo.webp"><link rel="stylesheet" href="../assets/style.css"><link rel="stylesheet" href="../assets/portal.css?v=5"><script defer src="portal.js?v=2"></script><script defer src="events.js?v=4"></script><script defer src="announcements.js?v=1"></script><script defer src="members.js?v=1"></script></head>
 <body><header class="site-header"><div class="shell brand"><span class="logo" role="img" aria-label="Vereinswappen"></span><div><div class="brand-name">Rhythmik-Fanfaren Eller</div><div class="brand-location">Düsseldorf-Eller · 1957</div></div></div></header>
 <main id="portal-shell" class="shell signin-main"><a class="back-link" href="../index.html">← Zur Startseite</a>
 <section class="signin-card" aria-labelledby="portal-title">
@@ -11,7 +11,7 @@
 <nav id="portal-nav" class="portal-nav" aria-label="Mitgliederportal" hidden>
 <button type="button" class="nav-tab" data-view="dashboard" aria-current="page">Übersicht</button>
 <button type="button" class="nav-tab" data-view="events">Termine</button><button type="button" class="nav-tab" data-view="announcements">Mitteilungen</button>
-<button type="button" class="nav-tab" data-view="admin" id="nav-admin" hidden>Benutzerverwaltung</button>
+<button type="button" class="nav-tab" data-view="members">Mitglieder</button><button type="button" class="nav-tab" data-view="admin" id="nav-admin" hidden>Benutzerverwaltung</button>
 <button type="button" class="nav-tab" data-view="password-area">Mein Zugang</button>
 </nav>
 <section id="dashboard" class="module-view" hidden>
@@ -56,6 +56,21 @@
 </form></section>
 <div id="ann-list" class="announcement-list" aria-live="polite"></div>
 <section id="ann-detail" class="account-panel announcement-detail" hidden></section>
+</section>
+<section id="members" class="module-view" hidden aria-labelledby="members-title">
+<div class="module-heading"><h2 id="members-title">Mitglieder</h2><button type="button" id="members-own" class="secondary-button">Mein Profil</button></div>
+<div class="member-tools"><div><label for="members-search">Mitglieder suchen</label><input id="members-search" type="search" placeholder="Name oder Instrument"></div><div><label for="members-role">Vereinsrolle</label><select id="members-role"><option value="">Alle Rollen</option><option value="vorstand">Vorstand</option><option value="aktiv">Aktive Mitglieder</option><option value="unterstuetzer">Unterstützer</option></select></div></div>
+<div class="member-actions"><label id="members-inactive-wrap" hidden><input type="checkbox" id="members-inactive"> Deaktivierte einblenden</label><button type="button" id="members-export" class="secondary-button" hidden>CSV für Excel exportieren</button></div>
+<section id="members-editor" class="account-panel" hidden><div class="module-heading"><h3 id="members-editor-title">Profil bearbeiten</h3><button type="button" id="members-cancel" class="secondary-button">Schließen</button></div>
+<form id="members-form"><div class="event-fields">
+<div><label for="mem-first">Vorname(n) *</label><input id="mem-first" maxlength="100" required></div><div><label for="mem-last">Nachname(n) *</label><input id="mem-last" maxlength="100" required></div>
+<div class="field-full"><label for="mem-instrument">Instrument hinzufügen</label><div class="member-instrument-input"><input id="mem-instrument" maxlength="80" list="members-instrument-options" placeholder="Instrument eingeben"><button type="button" class="secondary-button" id="mem-add">Hinzufügen</button></div><datalist id="members-instrument-options"></datalist><div id="mem-instruments" class="member-instruments" aria-live="polite"></div></div>
+<div><label for="mem-phone">Telefonnummer</label><input id="mem-phone" type="tel" maxlength="80" autocomplete="tel"></div><div><label for="mem-email">E-Mail (freiwillig, kein Login)</label><input id="mem-email" type="email" maxlength="254"></div>
+<div><label for="mem-birth">Geburtsdatum</label><input id="mem-birth" type="date" min="1900-01-01"></div>
+<div class="field-full"><label for="mem-address">Anschrift</label><textarea id="mem-address" rows="3" maxlength="500"></textarea></div>
+<div id="mem-entry-wrap"><label for="mem-entry">Eintrittsdatum</label><input id="mem-entry" type="date" min="1900-01-01"></div><div id="mem-board-wrap"><label for="mem-board">Vorstandsfunktion</label><input id="mem-board" maxlength="150"></div>
+</div><p class="event-small">Telefonnummer, E-Mail, Anschrift, Geburts- und Eintrittsdatum sind nur für dich, Vorstand und Administratoren sichtbar. Dein Benutzername bleibt unverändert.</p><button type="submit" class="action">Profil speichern</button></form></section>
+<p id="members-summary" class="event-small" role="status"></p><div id="members-list" class="members-list"></div>
 </section>
 <section id="admin" hidden aria-labelledby="admin-title"><h2 id="admin-title">Benutzerverwaltung</h2><div class="management-grid"><section class="account-panel"><h3>Benutzer anlegen</h3><form id="create-form"><label for="first-name">Vorname(n)</label><input id="first-name" maxlength="100" required><label for="last-name">Nachname(n)</label><input id="last-name" maxlength="100" required><fieldset class="roles"><legend>Vereinsrollen</legend><label><input type="checkbox" name="roles" value="vorstand"> Vorstand</label><label><input type="checkbox" name="roles" value="aktiv"> Aktives Mitglied</label><label><input type="checkbox" name="roles" value="unterstuetzer"> Unterstützer</label></fieldset><label id="owner-admin-create" class="checkbox-label"><input type="checkbox" id="create-admin"> Administratorrechte</label><button class="action" type="submit">Benutzer anlegen</button></form></section>
 <section class="account-panel"><h3>Benutzer bearbeiten</h3><label for="account-select">Benutzer auswählen</label><select id="account-select"></select><form id="edit-form" hidden><p id="edit-name"></p><fieldset class="roles"><legend>Vereinsrollen</legend><label><input type="checkbox" name="roles" value="vorstand"> Vorstand</label><label><input type="checkbox" name="roles" value="aktiv"> Aktives Mitglied</label><label><input type="checkbox" name="roles" value="unterstuetzer"> Unterstützer</label></fieldset><label class="checkbox-label"><input type="checkbox" id="edit-admin"> Administratorrechte</label><label class="checkbox-label"><input type="checkbox" id="edit-active"> Konto aktiviert</label><button class="action" type="submit">Änderungen speichern</button><button class="secondary-button reset-button" id="reset-password" type="button">Passwort zurücksetzen</button></form></section></div>
