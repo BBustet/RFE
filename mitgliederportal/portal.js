@@ -14,7 +14,7 @@ async function request(path,body,access="",method="POST"){
  if(!res.ok){const e=new Error(data?.error&&typeof data.error==="string"?data.error:"Die Anfrage konnte nicht ausgeführt werden.");e.code=res.status;throw e;}return data;
 }
 async function api(action,body={}){return request("/functions/v1/rfe-portal",{action,...body},token)}
-async function run(form,fn){const buttons=[...form.querySelectorAll("button")];buttons.forEach(b=>b.disabled=true);status();try{await fn()}catch(e){if(e.code===401&&token){reset();status("Die Sitzung ist abgelaufen. Bitte erneut anmelden.",true)}else status(e.message||"Ein unerwarteter Fehler ist aufgetreten.",true)}finally{buttons.forEach(b=>b.disabled=false)}}
+async function run(form,fn){const buttons=[...form.querySelectorAll("button")];buttons.forEach(b=>b.disabled=true);status();try{await fn()}catch(e){if(e.code===401&&token){reset();status("Die Sitzung ist abgelaufen. Bitte erneut anmelden.",true)}else status(e.message||"Ein unerwarteter Fehler ist aufgetreten.",true)}finally{buttons.forEach(b=>b.disabled=false);if(me?.is_admin&&accounts.length)renderEdit()}}
 function reset(){token="";me=null;accounts=[];clearCredentials();["member","admin","password-area","logout"].forEach(x=>setHidden(x,true));setHidden("login",false);$("login").reset();$("password-form").reset();$("account-list").replaceChildren();$("account-select").replaceChildren();$("create-form").reset();$("edit-form").reset();$("portal-shell").classList.remove("wide");}
 function roleInput(form){return [...form.querySelectorAll('input[name="roles"]:checked')].map(e=>e.value)}
 function showProfile(){
@@ -23,7 +23,7 @@ function showProfile(){
  $("welcome").textContent=me.first_name+" "+me.last_name;
  $("my-roles").textContent=[...(me.is_admin?["Administrator"]:[]),...me.roles.map(r=>roleLabels[r])].join(" · ")||"Mitglied";
  $("password-title").textContent=me.must_change_password?"Vorläufiges Passwort ändern":"Passwort ändern";
- $("owner-admin-create").hidden=me.username!=="christian.heinz";
+ $("owner-admin-create").hidden=!me.is_owner;
  $("portal-shell").classList.toggle("wide",me.is_admin&&!me.must_change_password);
 }
 function selected(){return accounts.find(a=>a.user_id===$("account-select").value)}
@@ -32,9 +32,9 @@ function renderEdit(){
  $("edit-name").textContent=a.first_name+" "+a.last_name+" · "+a.username;
  $("edit-form").querySelectorAll('input[name="roles"]').forEach(x=>x.checked=a.roles.includes(x.value));
  $("edit-admin").checked=a.is_admin;$("edit-active").checked=a.active;
- $("edit-admin").disabled=me.username!=="christian.heinz"||a.user_id===me.user_id||a.username==="christian.heinz";
- $("edit-active").disabled=a.user_id===me.user_id||a.username==="christian.heinz";
- $("reset-password").disabled=a.user_id===me.user_id||(a.is_admin&&me.username!=="christian.heinz");
+ $("edit-admin").disabled=!me.is_owner||a.user_id===me.user_id||a.is_owner;
+ $("edit-active").disabled=a.user_id===me.user_id||a.is_owner;
+ $("reset-password").disabled=a.user_id===me.user_id||(a.is_admin&&!me.is_owner);
 }
 async function refresh(){
  const data=await api("list");accounts=data.accounts||[];
