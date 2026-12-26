@@ -4,14 +4,14 @@
  const kindLabels={probe:"Probe",auftritt:"Auftritt",veranstaltung:"Veranstaltung",sonstiges:"Sonstiges"};
  const groupLabels={vorstand:"Vorstand",aktiv:"Aktive Mitglieder",unterstuetzer:"Unterstützer"};
  const views=["dashboard","events","admin","password-area"];
- let data={events:[],notices:[],can_manage:false},account=null,editId=null,calendarMode=false,month=null,selectedDay=null,epoch=0;
+ let data={events:[],notices:[],overdue:[],can_manage:false},account=null,editId=null,calendarMode=false,month=null,selectedDay=null,epoch=0;const openParticipation=new Set();
  function node(tag,text,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n}
  function button(text,handler,cls="secondary-button"){const n=node("button",text,cls);n.type="button";n.addEventListener("click",handler);return n}
  function localNow(){const p=Object.fromEntries(new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Berlin",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(new Date()).map(x=>[x.type,x.value]));return p.year+"-"+p.month+"-"+p.day+"T"+p.hour+":"+p.minute}
  function isoDay(y,m,d){return String(y).padStart(4,"0")+"-"+String(m+1).padStart(2,"0")+"-"+String(d).padStart(2,"0")}
  function dateLabel(iso){return new Intl.DateTimeFormat("de-DE",{weekday:"long",day:"numeric",month:"long",year:"numeric"}).format(new Date(iso+"T12:00:00"))}
  const time=t=>t?t.slice(0,5):"";
- function when(e){return dateLabel(e.event_date)+", "+time(e.starts)+"–"+time(e.ends)+" Uhr"+(time(e.ends)<time(e.starts)?" (bis Folgetag)":"")}
+ function when(e){const end=time(e.ends);return dateLabel(e.event_date)+", "+time(e.starts)+(end?"–"+end:"")+" Uhr"+(end&&end<time(e.starts)?" (bis Folgetag)":"")}
  function setView(view){
   if(!account||account.must_change_password)return;
   if(view==="admin"&&!account.is_admin)return;
@@ -21,7 +21,7 @@
   if(view==="events"){renderEvents();load().catch(showError)}
  }
  function showError(e){if(!account)return;if(e.code===401){reset();status("Die Sitzung ist abgelaufen. Bitte erneut anmelden.",true)}else status(e.message||"Termine konnten nicht geladen werden.",true)}
- async function load(){const stamp=epoch;const response=await api("events.list");if(stamp!==epoch||!account)return;data={events:response.events||[],notices:response.notices||[],can_manage:!!response.can_manage};renderAll()}
+ async function load(){const stamp=epoch;const response=await api("events.list");if(stamp!==epoch||!account)return;data={events:response.events||[],notices:response.notices||[],overdue:response.overdue||[],can_manage:!!response.can_manage};renderAll()}
  function renderAll(){el("event-new").hidden=!data.can_manage;renderDashboard();renderEvents()}
  function renderDashboard(){
   const target=el("next-event");target.replaceChildren();const e=data.events.find(x=>x.event_date+"T"+time(x.starts)>=localNow());
@@ -29,7 +29,10 @@
   else target.append(node("p","Keine bevorstehenden Termine."));
   const notice=el("event-notices");notice.replaceChildren();
   const unread=data.notices.filter(n=>!n.read_at);
-  if(!unread.length)notice.append(node("p","Keine neuen Benachrichtigungen."));
+  const own=data.events.filter(e=>e.eligible&&e.my_answer==="maybe"&&e.event_date+"T"+time(e.starts)>=localNow());
+  for(const e of own){const row=node("div",undefined,"notice-row notice-warning");row.append(node("span",e.maybe_overdue?"Ungeklärte Rückmeldung: "+e.title:"Bitte verbindlich entscheiden: "+e.title),button("Zum Termin",()=>showParticipation(e)));notice.append(row)}
+  for(const o of data.overdue){const row=node("div",undefined,"notice-row notice-warning");row.append(node("span","Ungeklärt: "+o.name+" · "+o.title),button("Zum Termin",()=>{const event=data.events.find(x=>x.id===o.event_id);if(event)showParticipation(event)}));notice.append(row)}
+  if(!unread.length&&!own.length&&!data.overdue.length)notice.append(node("p","Keine neuen Benachrichtigungen."));
   else for(const n of unread){const row=node("div",undefined,"notice-row");row.append(node("span",n.message),button("Gelesen",async()=>{try{await api("events.read",{notice_id:n.id});await load()}catch(e){showError(e)}}));notice.append(row)}
  }
  function filtered(){const k=el("event-kind-filter").value;return data.events.filter(e=>!k||e.kind===k)}
@@ -47,6 +50,60 @@
   }
   el("calendar-selection").textContent=selectedDay?dateLabel(selectedDay):"Termine im ausgewählten Monat";
  }
+ function responseLabel(answer,overdue=false){return overdue?"Ungeklärt":({yes:"Zusage",no:"Absage",maybe:"Vielleicht"}[answer]||"Offen")}
+ function cutoffLabel(stamp){return stamp?dateLabel(stamp.slice(0,10))+", "+stamp.slice(11,16)+" Uhr":""}
+ function showParticipation(e){calendarMode=false;el("event-kind-filter").value="";openParticipation.add(e.id);setView("events");requestAnimationFrame(()=>document.getElementById("participation-"+e.id)?.scrollIntoView({block:"start"}))}
+ function selectable(values,current){const select=node("select");for(const v of values){const o=node("option",responseLabel(v));o.value=v;select.append(o)}if(values.includes(current))select.value=current;return select}
+ function responseForm(e,info,requestMode){
+  const form=node("form",undefined,"response-form");const label=node("label",requestMode?"Gewünschte Rückmeldung":"Deine Rückmeldung");
+  const values=info.allow_maybe?["yes","no","maybe"]:["yes","no"];const select=selectable(values,info.own_answer);label.append(select);form.append(label);
+  const reasonLabel=node("label",requestMode?"Begründung (freiwillig)":"Absagebegründung (freiwillig)");const reason=node("textarea");reason.rows=2;reason.maxLength=500;reason.value=info.own_reason||"";reasonLabel.append(reason);form.append(reasonLabel);
+  const sync=()=>{reasonLabel.hidden=!requestMode&&select.value!=="no"};sync();select.addEventListener("change",sync);
+  const save=node("button",requestMode?"Änderung anfragen":"Rückmeldung speichern","action");save.type="submit";form.append(save);
+  form.addEventListener("submit",ev=>{ev.preventDefault();run(form,async()=>{
+   await api(requestMode?"events.request":"events.respond",{event_id:e.id,answer:select.value,reason:reason.value});openParticipation.add(e.id);await load();status(requestMode?"Änderungsanfrage gesendet. Die bisherige Rückmeldung bleibt gültig.":"Rückmeldung gespeichert.");
+  })});return form;
+ }
+ function createManagerForm(e,info){
+   const form=node("form",undefined,"response-form manager-response");form.append(node("h4","Rückmeldung für ein Mitglied bearbeiten"));
+   const lab=node("label","Mitglied");const member=node("select");for(const p of info.participants){const op=node("option",p.name);op.value=p.user_id;member.append(op)}lab.append(member);form.append(lab);
+   const answerLabel=node("label","Rückmeldung");const ans=selectable(info.allow_maybe?["yes","no","maybe"]:["yes","no"],null);answerLabel.append(ans);form.append(answerLabel);
+   const rl=node("label","Absagebegründung (freiwillig)");const r=node("textarea");r.maxLength=500;r.rows=2;rl.append(r);form.append(rl);
+   const change=()=>{rl.hidden=ans.value!=="no"};const fill=()=>{const p=info.participants.find(x=>x.user_id===member.value);if(!p)return;ans.value=[...ans.options].some(o=>o.value===p.answer)?p.answer:"yes";r.value=p.reason||"";change()};
+   member.addEventListener("change",fill);ans.addEventListener("change",change);fill();
+   const b=node("button","Rückmeldung speichern","action");b.type="submit";form.append(b);
+   form.addEventListener("submit",ev=>{ev.preventDefault();run(form,async()=>{await api("events.managerRespond",{event_id:e.id,user_id:member.value,answer:ans.value,reason:r.value});openParticipation.add(e.id);await load();status("Rückmeldung gespeichert.")})});
+   return form;
+ }
+ async function loadParticipation(e,panel){
+  const stamp=epoch;panel.replaceChildren(node("p","Teilnehmer werden geladen …"));
+  try{
+   const info=await api("events.detail",{event_id:e.id});if(stamp!==epoch||!panel.isConnected||!account)return;panel.replaceChildren();
+   if(info.eligible){
+    panel.append(node("h4","Deine Teilnahme"),node("p","Aktuell: "+responseLabel(info.own_answer,e.maybe_overdue),"response-current"));
+    if(info.maybe_cutoff)panel.append(node("p","Vielleicht verbindlich klären bis "+cutoffLabel(info.maybe_cutoff)+".","event-small"));
+    if(info.pending_id)panel.append(node("p","Deine Änderungsanfrage wartet auf eine Entscheidung. Die bisherige Rückmeldung bleibt gültig.","notice"));
+    else if(info.can_direct)panel.append(responseForm(e,info,false));
+    else if(info.can_request)panel.append(responseForm(e,info,true));
+    else panel.append(node("p","Rückmeldungen sind für diesen Termin geschlossen.","event-small"));
+   }
+   const participants=info.participants||[],counts={yes:0,no:0,maybe:0,open:0,overdue:0};
+   for(const p of participants){if(p.overdue)counts.overdue++;else counts[p.answer||"open"]++}
+   panel.append(node("h4","Teilnehmerübersicht · "+participants.length));
+   const metrics=node("div",undefined,"response-counts");for(const k of ["yes","no","maybe","overdue","open"]){const item=node("div",undefined,"response-count count-"+k);item.append(node("strong",String(counts[k])),node("span",responseLabel(k==="open"?null:k,k==="overdue")));metrics.append(item)}panel.append(metrics);
+   const list=node("ul",undefined,"participant-list");
+   for(const p of participants){const row=node("li");const name=node("strong",p.name);const badge=node("span",responseLabel(p.answer,p.overdue),"response-badge badge-"+(p.overdue?"overdue":p.answer||"open"));row.append(name,badge);if(p.reason)row.append(node("p",p.reason,"participant-reason"));list.append(row)}
+   if(!participants.length)panel.append(node("p","Für diesen Termin sind derzeit keine Benutzer in den ausgewählten Gruppen."));else panel.append(list);
+   const requests=info.requests||[];
+   if(requests.length){panel.append(node("h4",info.can_manage?"Änderungsanfragen":"Deine Änderungsanfragen"));for(const q of requests){
+    const row=node("div",undefined,"request-card");row.append(node("strong",q.name+" · "+responseLabel(q.desired)),node("p",({pending:"Offen",approved:"Genehmigt",rejected:"Abgelehnt"})[q.status]||q.status,"event-small"));
+    if(q.reason)row.append(node("p",q.reason,"request-reason"));
+    if(info.can_manage&&q.status==="pending"){const actions=node("div",undefined,"request-actions");for(const [decision,label] of [["approved","Genehmigen"],["rejected","Ablehnen"]])actions.append(button(label,async ev=>{if(!confirm("Änderungsanfrage "+(decision==="approved"?"genehmigen":"ablehnen")+"?"))return;const b=ev.currentTarget;b.disabled=true;try{await api("events.decide",{event_id:e.id,request_id:q.id,decision});openParticipation.add(e.id);await load();status("Entscheidung gespeichert.")}catch(err){showError(err);b.disabled=false}},decision==="approved"?"action compact-action":"secondary-button"));row.append(actions)}
+    panel.append(row)
+   }}
+   if(info.can_manage&&participants.length)panel.append(createManagerForm(e,info));
+  }catch(err){if(!panel.isConnected)return;panel.replaceChildren(node("p",err.message||"Teilnehmer konnten nicht geladen werden.","status error"))}
+ }
  function eventCard(e){
   const card=node("article",undefined,"event-card");
   const heading=node("div",undefined,"event-card-head");const title=node("div");title.append(node("span",kindLabels[e.kind]||e.kind,"event-kind"),node("h3",e.title));heading.append(title);
@@ -59,7 +116,12 @@
   add("Treffpunkt",e.meeting_place);add("Treffzeit",time(e.meeting_time)?time(e.meeting_time)+" Uhr":"");add("Veranstaltungsort",e.venue);add("Uniform / Kleiderordnung",e.dress);add("Zusätzliche Informationen",e.details);
   if(e.response_deadline)add("Rückmeldefrist",dateLabel(e.response_deadline.slice(0,10))+", "+e.response_deadline.slice(11,16)+" Uhr");
   add("Benutzergruppen",(e.groups||[]).map(x=>groupLabels[x]||x).join(", "));
-  details.append(list);card.append(details);return card;
+  details.append(list);card.append(details);
+  if(e.eligible)card.append(node("p","Deine Rückmeldung: "+responseLabel(e.my_answer,e.maybe_overdue),"event-small"));
+  const participation=node("details",undefined,"event-more participation");participation.id="participation-"+e.id;participation.append(node("summary","Teilnahme und Teilnehmer"));const panel=node("div",undefined,"participation-panel");participation.append(panel);card.append(participation);
+  participation.addEventListener("toggle",()=>{if(!participation.isConnected)return;if(participation.open){openParticipation.add(e.id);loadParticipation(e,panel)}else openParticipation.delete(e.id)});
+  if(openParticipation.has(e.id))participation.open=true;
+  return card;
  }
  function renderEvents(){
   if(!account)return;
@@ -94,6 +156,6 @@
  })});
  window.rfePlanner={
   start(a){account=a;if(a.must_change_password)return;epoch++;const [y,m]=localNow().split("-").map(Number);month=new Date(y,m-1,1);selectedDay=null;calendarMode=false;el("portal-nav").hidden=false;el("nav-admin").hidden=!a.is_admin;el("portal-shell").classList.add("wide");setView("dashboard");load().catch(showError)},
-  stop(){epoch++;account=null;data={events:[],notices:[],can_manage:false};closeEditor();for(const id of ["portal-nav","dashboard","events"])el(id).hidden=true;for(const id of ["next-event","event-results","event-notices","calendar-days"])el(id).replaceChildren()}
+  stop(){epoch++;account=null;openParticipation.clear();data={events:[],notices:[],overdue:[],can_manage:false};closeEditor();for(const id of ["portal-nav","dashboard","events"])el(id).hidden=true;for(const id of ["next-event","event-results","event-notices","calendar-days"])el(id).replaceChildren()}
  };
 })();
