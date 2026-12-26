@@ -7,7 +7,7 @@ const files={
  '/RFE/':'index.html','/RFE/index.html':'index.html',
  '/RFE/mitgliederportal/':'mitgliederportal/index.html','/RFE/mitgliederportal/index.html':'mitgliederportal/index.html',
  '/RFE/assets/style.css':'assets/style.css','/RFE/assets/portal.css':'assets/portal.css','/RFE/assets/logo.webp':'assets/logo.webp',
- '/RFE/mitgliederportal/portal.js':'mitgliederportal/portal.js',
+ '/RFE/mitgliederportal/portal.js':'mitgliederportal/portal.js','/RFE/mitgliederportal/events.js':'mitgliederportal/events.js',
  '/RFE/mission100/':'mission100/index.html','/RFE/mission100/index.html':'mission100/index.html',
  '/RFE/mission100/presentation.css':'mission100/presentation.css','/RFE/mission100/presentation.js':'mission100/presentation.js','/RFE/mission100/startbild.webp':'mission100/startbild.webp'
 };
@@ -29,7 +29,7 @@ async function main(){
     const headers={"access-control-allow-origin":"https://bbustet.github.io","access-control-allow-headers":"apikey,authorization,content-type","access-control-allow-methods":"POST, OPTIONS","content-type":"application/json"};
     if(r.request().method()==="OPTIONS")return r.fulfill({status:204,headers});
     if(u.pathname==="/auth/v1/token")return r.fulfill({headers,body:JSON.stringify({access_token:"test-only"})});
-    if(u.pathname==="/functions/v1/rfe-portal"){const input=r.request().postDataJSON();return r.fulfill({headers,body:JSON.stringify(input.action==="me"?{account:fake}:input.action==="list"?{accounts:[fake]}:{ok:true})});}
+    if(u.pathname==="/functions/v1/rfe-portal"){const input=r.request().postDataJSON();return r.fulfill({headers,body:JSON.stringify(input.action==="me"?{account:fake}:input.action==="list"?{accounts:[fake]}:input.action==="events.list"?{events:[],notices:[],can_manage:true}:{ok:true})});}
     return r.fulfill({status:404,body:""});
    });
    const check=async label=>{
@@ -41,12 +41,12 @@ async function main(){
    await page.getByRole("link",{name:"Zum Mitgliederportal"}).click();await check("login "+w);
    await page.locator("#username").fill("test.administrator");await page.locator("#password").fill("mock-only-password");
    await page.getByRole("button",{name:"Anmelden",exact:true}).click();
-   await page.locator("#admin").waitFor({state:"visible"});await page.locator("#account-select option").first().waitFor({state:"attached"});
+   await page.locator("#dashboard").waitFor({state:"visible"});await check("dashboard "+w);await page.getByRole("button",{name:"Termine",exact:true}).click();await page.locator("#event-new").waitFor({state:"visible"});await check("events "+w);await page.locator("#event-calendar-mode").click();await check("calendar "+w);await page.locator("#event-new").click();await page.locator("#event-title-input").fill("Testprobe");await page.locator("#event-form input[name=event-groups]").first().check();await check("event editor "+w);await page.locator("#event-cancel").click();await page.getByRole("button",{name:"Benutzerverwaltung",exact:true}).click();await page.locator("#admin").waitFor({state:"visible"});await page.locator("#account-select option").first().waitFor({state:"attached"});
    await check("admin "+w);
    await page.locator("#create-form input[name=roles]").first().check();
    assert.ok(await page.locator("#create-form input[name=roles]").first().isChecked());
    if(touch){await page.goto("https://bbustet.github.io/RFE/mission100/");await page.locator("#touchSettings").click();assert.ok(await page.locator("#settings").evaluate(e=>e.open));await check("mission dialog "+w);}
-   console.log(w+"x"+h+": home, login, admin"+(touch?", touch settings":"")+" passed");
+   console.log(w+"x"+h+": home, login, dashboard, calendar, event editor, admin"+(touch?", touch settings":"")+" passed");
    await context.close();
   }
  }finally{await browser.close()}
