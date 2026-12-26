@@ -1,0 +1,38 @@
+name: RFE Supabase Health Check
+
+on:
+  schedule:
+    - cron: '17 3,11,19 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  healthcheck:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+    steps:
+      - name: Check database availability
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "$SUPABASE_URL" || -z "$SUPABASE_PUBLISHABLE_KEY" ]]; then
+            echo "::notice::Supabase is not configured yet."
+            exit 0
+          fi
+          if [[ "$SUPABASE_URL" != https://* || "$SUPABASE_PUBLISHABLE_KEY" != sb_publishable_* ]]; then
+            echo "::error::Use the HTTPS project URL and a publishable key."
+            exit 1
+          fi
+          result=$(curl --fail --silent --show-error --max-time 20 --retry 2 --retry-delay 2 \
+            -H "apikey: $SUPABASE_PUBLISHABLE_KEY" \
+            -H "Content-Type: application/json" \
+            --data '{}' "${SUPABASE_URL%/}/rest/v1/rpc/rfe_healthcheck")
+          if [[ "$result" != "true" ]]; then
+            echo "::error::Database health check returned an unexpected response."
+            exit 1
+          fi
+          echo "Supabase database is reachable."
