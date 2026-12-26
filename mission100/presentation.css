@@ -83,3 +83,14 @@ dialog{max-height:90dvh;overflow:auto}
 .digit-row{display:flex;align-items:center;justify-content:center;width:100%;height:1em;flex:none;line-height:1;color:inherit}
 @media(max-aspect-ratio:4/5){.reveal:not(.countdown) #number.wheel-number{font-size:27vmin}}
 @media(prefers-reduced-motion:reduce){.digit-track{transition:none!important}}
+
+/* Touch navigation exists only on the start screen; presentation layout remains unchanged. */
+.touch-controls{display:none}
+@media(any-pointer:coarse), (max-width:600px){
+ .touch-controls{position:absolute;z-index:6;left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));display:flex;justify-content:space-between;gap:12px}
+ .touch-controls a,.touch-controls button{display:inline-flex;align-items:center;justify-content:center;border:1px solid #c5cfd7;border-radius:8px;background:#fff;color:var(--navy);font-size:16px;font-weight:700;min-height:48px;padding:10px 18px;text-decoration:none}
+ dialog{padding:20px;max-height:calc(100dvh - 24px)}
+ dialog button{min-height:44px}
+ dialog input[type=file]{max-width:100%}
+ dialog .actions{flex-wrap:wrap}
+}
