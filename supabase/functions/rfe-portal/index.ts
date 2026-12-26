@@ -22,6 +22,37 @@ function roles(value:unknown){if(!Array.isArray(value)||value.some(x=>!validRole
 function temporary(){return "Rfe!"+Array.from(crypto.getRandomValues(new Uint8Array(20)),x=>x.toString(16).padStart(2,"0")).join("")}
 async function account(id:string){const result=await call(table+filter(id)+"&select="+fields);return result?.[0]}
 async function patch(id:string,body:unknown){return await call(table+filter(id),"PATCH",body)}
+const bucket="rfe-announcements";
+const maxFile=5*1024*1024;
+const fileTypes:Record<string,string>={jpg:"image/jpeg",jpeg:"image/jpeg",png:"image/png",webp:"image/webp",gif:"image/gif",pdf:"application/pdf",docx:"application/vnd.openxmlformats-officedocument.wordprocessingml.document",xlsx:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",txt:"text/plain"};
+function fileBytes(input:any){
+ if(typeof input.name!=="string"||input.name.length<1||input.name.length>180||/[\\/\x00-\x1f\x7f]/.test(input.name)||typeof input.content!=="string"||input.content.length>Math.ceil(maxFile/3)*4)fail(400,"Ungültige Datei.");
+ const ext=input.name.split(".").pop()?.toLowerCase()||"",mime=fileTypes[ext];
+ if(!mime||mime!==input.mime)fail(400,"Dieser Dateityp wird nicht unterstützt.");
+ let bytes:Uint8Array;
+ try{bytes=Uint8Array.from(atob(input.content),c=>c.charCodeAt(0))}catch{fail(400,"Ungültige Dateidaten.")}
+ if(bytes.length<1||bytes.length>maxFile)fail(400,"Die Datei darf maximal 5 MB groß sein.");
+ const starts=(s:number[])=>s.every((v,i)=>bytes[i]===v);
+ const str=(i:number,n:number)=>String.fromCharCode(...bytes.slice(i,i+n));
+ let valid=false;
+ switch(ext){
+ case"jpg":case"jpeg":valid=starts([255,216,255]);break;
+ case"png":valid=starts([137,80,78,71,13,10,26,10]);break;
+ case"webp":valid=str(0,4)==="RIFF"&&str(8,4)==="WEBP";break;
+ case"gif":valid=str(0,6)==="GIF87a"||str(0,6)==="GIF89a";break;
+ case"pdf":valid=str(0,5)==="%PDF-";break;
+ case"docx":case"xlsx":valid=starts([80,75,3,4]);break;
+ case"txt":try{new TextDecoder("utf-8",{fatal:true}).decode(bytes);valid=!bytes.includes(0)}catch{}break;
+ }
+ if(!valid)fail(400,"Dateiinhalt und Dateityp stimmen nicht überein.");
+ return {bytes,mime,name:input.name};
+}
+async function ann(actor:string,action:string,input:unknown){
+ const result=await call("/rest/v1/rpc/rfe_announcements_api","POST",{p_actor:actor,p_action:action,p_input:input});
+ if(result?.error)fail(Number(result.status)||400,String(result.error));return result;
+}
+function objectPath(p:unknown){if(typeof p!=="string"||!p.split("/").every(x=>uuid(x))||p.split("/").length!==2)fail(500,"Ungültiger Speicherpfad.");return p as string;}
+async function removeObject(path:string){await call("/storage/v1/object/"+bucket,"DELETE",{prefixes:[objectPath(path)]})}
 Deno.serve(async req=>{
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers:CORS});
  if(req.method!=="POST")return reply({error:"Methode nicht erlaubt."},405);
@@ -35,8 +66,10 @@ Deno.serve(async req=>{
   const me=await account(user.id);
   if(!me?.active)fail(403,"Dieses Konto ist nicht freigeschaltet.");
   if(!(await call("/rest/v1/rpc/rfe_session_valid","POST",{p_user:user.id,p_session:jwt.session_id})))fail(401,"Bitte erneut anmelden.");
-  const raw=await req.text();if(raw.length>15000)fail(413,"Anfrage zu groß.");
+  if(Number(req.headers.get("content-length")||0)>7100000)fail(413,"Anfrage zu groß.");
+  const raw=await req.text();if(raw.length>7100000)fail(413,"Anfrage zu groß.");
   const input=JSON.parse(raw);
+  if(raw.length>15000&&input.action!=="announcements.upload")fail(413,"Anfrage zu groß.");
   if(input.action==="me")return reply({account:me});
   if(input.action==="changePassword"){
    if(typeof input.current!=="string"||typeof input.password!=="string"||input.password.length<12||new TextEncoder().encode(input.password).length>72||input.current===input.password)fail(400,"Das neue Passwort muss mindestens 12 Zeichen lang sein und sich vom alten unterscheiden.");
@@ -51,6 +84,40 @@ Deno.serve(async req=>{
    const result=await call("/rest/v1/rpc/rfe_events_api","POST",{p_actor:user.id,p_action:input.action.slice(7),p_input:input});
    if(result?.error)fail(Number(result.status)||400,String(result.error));
    return reply(result);
+  }
+  if(typeof input.action==="string"&&input.action.startsWith("announcements.")){
+   const action=input.action.slice(14);
+   if(["list","save","detail","confirm","comment"].includes(action))return reply(await ann(user.id,action,input));
+   if(action==="upload"){
+    if(!me.is_admin&&!me.roles.includes("vorstand"))fail(403,"Keine Berechtigung.");
+    const file=fileBytes(input);
+    const reserved=await ann(user.id,"fileReserve",{id:input.id,name:file.name,mime:file.mime,size_bytes:file.bytes.length});
+    const path=objectPath(reserved.path);
+    try{
+     const res=await fetch(URL+"/storage/v1/object/"+bucket+"/"+path,{method:"POST",headers:{apikey:SERVICE,Authorization:"Bearer "+SERVICE,"Content-Type":file.mime,"x-upsert":"false","Cache-Control":"no-store"},body:file.bytes});
+     if(!res.ok)fail(502,"Der Upload ist fehlgeschlagen.");
+     await ann(user.id,"fileReady",{file_id:reserved.id});
+     return reply({ok:true,id:reserved.id});
+    }catch(err){
+     try{await removeObject(path);await ann(user.id,"fileForget",{file_id:reserved.id})}catch{}
+     throw err;
+    }
+   }
+   if(action==="download"){
+    const file=await ann(user.id,"fileInfo",{file_id:input.file_id});
+    const path=objectPath(file.path);
+    const result=await call("/storage/v1/object/sign/"+bucket+"/"+path,"POST",{expiresIn:60});
+    const signed=result?.signedURL||result?.signedUrl;
+    if(typeof signed!=="string")fail(502,"Download konnte nicht vorbereitet werden.");
+    const link=new globalThis.URL(signed.startsWith("/object/")?URL+"/storage/v1"+signed:signed,URL);
+    if(link.origin!==new globalThis.URL(URL).origin||!link.pathname.startsWith("/storage/v1/object/sign/"+bucket+"/"))fail(502,"Ungültiger Download-Link.");
+    link.searchParams.set("download",file.name);return reply({url:link.href,name:file.name});
+   }
+   if(action==="removeFile"){
+    const file=await ann(user.id,"fileDelete",{file_id:input.file_id});
+    await removeObject(file.path);await ann(user.id,"fileForget",{file_id:input.file_id});return reply({ok:true});
+   }
+   fail(400,"Unbekannte Aktion.");
   }
   if(!me.is_admin)fail(403,"Keine Berechtigung.");
   if(input.action==="list")return reply({accounts:await call(table+"?select="+fields+"&order=username.asc")});
