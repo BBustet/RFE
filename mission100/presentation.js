@@ -243,3 +243,7 @@ document.addEventListener("keydown",e=>{
  else if(key==="r"){e.preventDefault();reset()}
 });
 $("stage").addEventListener("click",()=>{if(!dialog.open)advance()});
+
+const touchSettings=$("touchSettings");
+if(touchSettings)touchSettings.addEventListener("click",e=>{e.stopPropagation();showSettings()});
+document.querySelector(".touch-controls")?.addEventListener("click",e=>e.stopPropagation());
