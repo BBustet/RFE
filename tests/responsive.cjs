@@ -7,7 +7,7 @@ const files={
  '/RFE/':'index.html','/RFE/index.html':'index.html',
  '/RFE/mitgliederportal/':'mitgliederportal/index.html','/RFE/mitgliederportal/index.html':'mitgliederportal/index.html',
  '/RFE/assets/style.css':'assets/style.css','/RFE/assets/portal.css':'assets/portal.css','/RFE/assets/logo.webp':'assets/logo.webp',
- '/RFE/mitgliederportal/portal.js':'mitgliederportal/portal.js','/RFE/mitgliederportal/events.js':'mitgliederportal/events.js',
+ '/RFE/mitgliederportal/portal.js':'mitgliederportal/portal.js','/RFE/mitgliederportal/events.js':'mitgliederportal/events.js','/RFE/mitgliederportal/announcements.js':'mitgliederportal/announcements.js',
  '/RFE/mission100/':'mission100/index.html','/RFE/mission100/index.html':'mission100/index.html',
  '/RFE/mission100/presentation.css':'mission100/presentation.css','/RFE/mission100/presentation.js':'mission100/presentation.js','/RFE/mission100/startbild.webp':'mission100/startbild.webp'
 };
@@ -18,7 +18,7 @@ async function main(){
  try{
   for(const [w,h,touch] of [[320,568,true],[390,844,true],[768,1024,true],[1024,768,true],[1440,900,false]]){
    const context=await browser.newContext({viewport:{width:w,height:h},isMobile:touch,hasTouch:touch,deviceScaleFactor:1});
-   const page=await context.newPage();let locked=false,pending=false,approved=false,responded=false;page.on("dialog",d=>d.accept());
+   const page=await context.newPage();let locked=false,pending=false,approved=false,responded=false,receipt=false,commented=false,uploaded=false;page.on("dialog",d=>d.accept());
    await page.route('**/*',async r=>{
     const u=new URL(r.request().url());
     if(u.hostname==="bbustet.github.io"){
@@ -39,6 +39,12 @@ async function main(){
      else if(input.action==="events.respond"){responded=true;locked=true;}
      else if(input.action==="events.request"){pending=true;}
      else if(input.action==="events.decide"){pending=false;approved=true;}
+     else if(input.action==="announcements.list")result={can_manage:true,people:[{id:"test",name:"Test Administrator"}],messages:[{id:"ann-test",title:"Testmitteilung",preview:"Test only",publish_at:"2026-01-01T10:00:00Z",pinned:true,published:true,is_recipient:true,unread:!receipt,require_receipt:true,confirmed:receipt,allow_comments:true,author:"Test"}]};
+     else if(input.action==="announcements.detail")result={message:{id:"ann-test",title:"Testmitteilung",body:"Test only",publish_at:"2026-01-01T10:00:00Z",publish_local:"2026-01-01T11:00",pinned:true,published:true,is_recipient:true,require_receipt:true,confirmed:receipt,allow_comments:true,audience_all:true,groups:[],recipients:[]},files:uploaded?[{id:"test-file",name:"test.txt",size_bytes:4,ready:true}]:[],comments:commented?[{author:"Test",body:"Testkommentar",created_at:"2026-01-01T10:00:00Z"}]:[],receipts:[{name:"Test Administrator",confirmed_at:receipt?"2026-01-01T10:01:00Z":null}]};
+     else if(input.action==="announcements.confirm"){receipt=true;}
+     else if(input.action==="announcements.comment"){commented=true;}
+     else if(input.action==="announcements.upload"){uploaded=true;}
+     else if(input.action==="announcements.save"){result={id:"ann-test"};}
      return r.fulfill({headers,body:JSON.stringify(result)});
     }
     return r.fulfill({status:404,body:""});
@@ -55,12 +61,15 @@ async function main(){
    await page.locator("#dashboard").waitFor({state:"visible"});await check("dashboard "+w);await page.getByRole("button",{name:"Termine",exact:true}).click();await page.locator("#event-new").waitFor({state:"visible"});await check("events "+w);await page.locator("#event-calendar-mode").click();await check("calendar "+w);await page.locator("#event-new").click();assert.equal(await page.locator("#event-end").getAttribute("required"),null);await page.locator("#event-title-input").fill("Testprobe");await page.locator("#event-form input[name=event-groups]").first().check();await check("event editor "+w);await page.locator("#event-cancel").click();await page.locator("#event-list-mode").click();assert.ok((await page.locator(".event-date-line").first().textContent()).includes("18:00 Uhr"));await page.locator(".participation summary").first().click();await page.locator(".participant-list").waitFor({state:"visible"});await check("participants "+w);
    await page.locator(".participation-panel form").first().locator("select").selectOption("yes");await page.locator(".participation-panel form").first().getByRole("button",{name:"Rückmeldung speichern"}).click();
    await page.getByRole("button",{name:"Änderung anfragen",exact:true}).waitFor();await page.locator(".participation-panel form").first().locator("select").selectOption("no");await page.getByRole("button",{name:"Änderung anfragen",exact:true}).click();await page.getByRole("button",{name:"Genehmigen",exact:true}).waitFor();await check("change request "+w);await page.getByRole("button",{name:"Genehmigen",exact:true}).click();await page.getByText("Aktuell: Absage",{exact:true}).waitFor();assert.ok(responded&&approved);
+   await page.getByRole("button",{name:"Mitteilungen",exact:true}).click();
+   await page.getByRole("button",{name:"Mitteilung öffnen",exact:true}).first().click();await page.getByRole("button",{name:"Gelesen bestätigen",exact:true}).waitFor();await check("announcement detail "+w);await page.getByRole("button",{name:"Gelesen bestätigen",exact:true}).click();await page.getByText("Lesebestätigung erteilt.",{exact:true}).waitFor();await page.getByLabel("Kommentar schreiben").fill("Testkommentar");await page.getByRole("button",{name:"Kommentar senden"}).click();await page.getByText("Testkommentar",{exact:true}).waitFor();
+   await page.getByRole("button",{name:"Mitteilung erstellen",exact:false}).click();await page.locator("#ann-subject").fill("Test");await page.locator("#ann-body").fill("Test only");await page.locator("#ann-all").uncheck();await page.locator("#ann-form input[name=ann-groups]").first().check();await check("announcement editor "+w);await page.locator("#ann-files").setInputFiles({name:"test.txt",mimeType:"text/plain",buffer:Buffer.from("test")});await page.getByRole("button",{name:"Mitteilung speichern",exact:true}).click();await page.getByText("test.txt",{exact:true}).waitFor();assert.ok(receipt&&commented&&uploaded);
    await page.getByRole("button",{name:"Benutzerverwaltung",exact:true}).click();await page.locator("#admin").waitFor({state:"visible"});await page.locator("#account-select option").first().waitFor({state:"attached"});
    await check("admin "+w);
    await page.locator("#create-form input[name=roles]").first().check();
    assert.ok(await page.locator("#create-form input[name=roles]").first().isChecked());
    if(touch){await page.goto("https://bbustet.github.io/RFE/mission100/");await page.locator("#touchSettings").click();assert.ok(await page.locator("#settings").evaluate(e=>e.open));await check("mission dialog "+w);}
-   console.log(w+"x"+h+": home, login, dashboard, calendar, optional end, responses, requests, admin"+(touch?", touch settings":"")+" passed");
+   console.log(w+"x"+h+": home, login, dashboard, calendar, optional end, responses, requests, announcements, admin"+(touch?", touch settings":"")+" passed");
    await context.close();
   }
  }finally{await browser.close()}
