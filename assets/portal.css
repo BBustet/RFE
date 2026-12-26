@@ -86,3 +86,63 @@
 }
 @media(max-width:360px){.signin-main,.signin-main.wide{padding-left:10px;padding-right:10px}.account-panel{padding:12px}.roles{padding:10px}.portal-hero{padding:20px}.portal-hero .action{font-size:15px}}
 @media(pointer:coarse){.action,.secondary-button{min-height:48px}.signin-card .roles label,.signin-card .checkbox-label{min-height:48px}}
+
+/* Dashboard and planning: one column at narrow widths, more space on larger screens. */
+.portal-nav{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 26px;padding:8px;border:1px solid var(--line);border-radius:12px;background:#f4f6f8}
+.nav-tab,.view-switch button{appearance:none;min-height:44px;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--navy);font:inherit;font-weight:650;padding:9px 14px;cursor:pointer;text-align:center;min-width:0}
+.nav-tab[aria-current="page"],.view-switch button[aria-pressed="true"]{background:var(--navy);color:white}
+.nav-tab:hover:not([aria-current="page"]),.view-switch button:hover:not([aria-pressed="true"]){background:#e2e8ee}
+.module-view{min-width:0}
+.module-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 18px}
+.module-heading h2,.module-heading h3{margin:0;overflow-wrap:anywhere}
+.signin-card .compact-action{width:auto}
+.dashboard-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:16px}
+.dashboard-grid .secondary-button{margin-top:8px}
+.next-event-title{font-size:20px;display:block;color:var(--navy);overflow-wrap:anywhere}
+.signin-card .event-small{margin:8px 0 12px;overflow-wrap:anywhere}
+.notice-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-top:1px solid var(--line);padding:10px 0}
+.notice-row span{flex:1;min-width:0;overflow-wrap:anywhere}
+.notice-row .secondary-button{margin:0}
+.event-toolbar{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));align-items:end;gap:12px;margin:16px 0}
+.event-toolbar select{margin:0}
+.view-switch{display:flex;border:1px solid var(--line);border-radius:10px;padding:4px;background:#f4f6f8;gap:4px}
+.view-switch button{flex:1}
+.event-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px}
+.event-fields>div{min-width:0}
+.field-full{grid-column:1/-1}
+.signin-card textarea{display:block;width:100%;border:1px solid #c5cfd7;border-radius:8px;padding:13px 14px;font:inherit;font-size:16px;resize:vertical;margin-bottom:18px}
+.signin-card textarea:focus-visible{outline:3px solid #4898cf;outline-offset:2px}
+#event-editor{margin:18px 0}
+.event-results{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:14px}
+.event-card{border:1px solid var(--line);border-radius:12px;padding:20px;min-width:0}
+.event-card-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap}
+.event-card-head>div{flex:1;min-width:0}
+.event-card-head h3{font-size:21px;margin:7px 0 10px;overflow-wrap:anywhere}
+.event-kind{display:inline-block;font-size:13px;font-weight:700;color:var(--navy);background:#eef3f8;border-radius:6px;padding:4px 8px}
+.signin-card .event-date-line{font-weight:650;color:var(--ink);margin:0 0 8px}
+.event-more summary{cursor:pointer;color:var(--navy);font-weight:650;min-height:44px;padding:10px 0}
+.event-details-list{display:grid;grid-template-columns:minmax(0,1fr);margin:4px 0 0;gap:4px}
+.event-details-list dt{font-weight:650;margin-top:8px;color:var(--navy)}
+.event-details-list dd{margin:0;overflow-wrap:anywhere;white-space:pre-wrap}
+.empty-state{padding:18px;border:1px dashed var(--line);border-radius:10px}
+#event-calendar{border:1px solid var(--line);border-radius:12px;padding:14px;margin:16px 0}
+.calendar-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}.calendar-heading h3{margin:0;font-size:18px;text-align:center}
+.calendar-week,.calendar-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
+.calendar-week{color:#576978;font-size:13px;padding:4px 0}
+.calendar-day{min-width:0;min-height:52px;font:inherit;border:1px solid var(--line);background:#fff;color:var(--navy);border-radius:7px;padding:5px 2px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+.calendar-day.today{border-color:var(--blue)}.calendar-day[aria-pressed="true"]{background:var(--navy);color:white}
+.calendar-count{min-width:19px;border-radius:10px;background:#dce7f1;color:var(--navy);font-size:12px;font-weight:700;padding:1px 3px}
+#calendar-selection{margin:12px 0 0}
+@media(max-width:600px){
+ .portal-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-bottom:20px;padding:6px}
+ .nav-tab{font-size:14px;padding:8px 5px;min-height:48px;overflow-wrap:anywhere}
+ .event-fields{grid-template-columns:minmax(0,1fr)}
+ .event-card{padding:15px}
+ .event-results{grid-template-columns:minmax(0,1fr)}
+ #event-calendar{padding:8px}
+ .calendar-days,.calendar-week{gap:2px}
+ .calendar-day{min-height:46px;font-size:14px}
+ .calendar-heading h3{font-size:16px}
+ .calendar-heading .secondary-button{padding:8px 12px}
+ .module-heading .compact-action{min-height:48px;width:100%}
+}
