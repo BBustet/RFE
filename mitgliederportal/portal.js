@@ -1,7 +1,7 @@
 // Public key is intentionally publishable; all administrative operations run on the server.
 const URL="https://jidfudrhcifplvzzostl.supabase.co", KEY="sb_publishable_BeLSDHko18lPx61DuG0I0g_BOG4T0oc";
 const $=id=>document.getElementById(id);
-let token="", me=null, accounts=[];
+let token="", me=null, accounts=[], accountId=null;
 const roleLabels={vorstand:"Vorstand",aktiv:"Aktives Mitglied",unterstuetzer:"Unterstützer"};
 const setHidden=(id,hidden)=>{$(id).hidden=hidden};
 function status(message="",error=false){const notice=$("status-notice");notice.hidden=!message;notice.classList.toggle("error",error);$("status").classList.toggle("error",error);$("status").textContent=message;}
@@ -15,8 +15,8 @@ async function request(path,body,access="",method="POST"){
  if(!res.ok){const e=new Error(data?.error&&typeof data.error==="string"?data.error:"Die Anfrage konnte nicht ausgeführt werden.");e.code=res.status;throw e;}return data;
 }
 async function api(action,body={}){return request("/functions/v1/rfe-portal",{action,...body},token)}
-async function run(form,fn){const buttons=[...form.querySelectorAll("button")];buttons.forEach(b=>b.disabled=true);status();try{await fn()}catch(e){if(e.code===401&&token){reset();status("Die Sitzung ist abgelaufen. Bitte erneut anmelden.",true)}else status(e.message||"Ein unerwarteter Fehler ist aufgetreten.",true)}finally{buttons.forEach(b=>b.disabled=false);if(me?.is_admin&&accounts.length)renderEdit()}}
-function reset(){window.rfePlanner?.stop();token="";me=null;accounts=[];clearCredentials();["member","admin","password-area","logout","more"].forEach(x=>setHidden(x,true));setHidden("login",false);$("login").reset();$("password-form").reset();$("account-list").replaceChildren();$("account-select").replaceChildren();$("create-form").reset();$("edit-form").reset();$("portal-shell").classList.remove("wide");}
+async function run(form,fn){const buttons=[...form.querySelectorAll("button")];buttons.forEach(b=>b.disabled=true);status();try{await fn()}catch(e){if(e.code===401&&token){reset();status("Die Sitzung ist abgelaufen. Bitte erneut anmelden.",true)}else status(e.message||"Ein unerwarteter Fehler ist aufgetreten.",true)}finally{buttons.forEach(b=>b.disabled=false);if(me?.is_admin)applyEditPermissions()}}
+function reset(){window.rfePlanner?.stop();token="";me=null;accounts=[];clearCredentials();["member","admin","password-area","logout","more"].forEach(x=>setHidden(x,true));setHidden("login",false);$("login").reset();$("password-form").reset();$("account-list").replaceChildren();accountId=null;adminView("overview");$("account-search").value="";$("account-status").value="";$("account-summary").textContent="";$("create-form").reset();$("edit-form").reset();$("portal-shell").classList.remove("wide");}
 function roleInput(form){return [...form.querySelectorAll('input[name="roles"]:checked')].map(e=>e.value)}
 function showProfile(){
  setHidden("login",true);setHidden("logout",false);setHidden("password-area",false);setHidden("member",me.must_change_password);setHidden("admin",!me.is_admin||me.must_change_password);
@@ -27,28 +27,47 @@ function showProfile(){
  $("owner-admin-create").hidden=!me.is_owner;
  $("portal-shell").classList.toggle("wide",me.is_admin&&!me.must_change_password);
 }
-function selected(){return accounts.find(a=>a.user_id===$("account-select").value)}
-function renderEdit(){
- const a=selected();$("edit-form").hidden=!a;if(!a)return;
- $("edit-name").textContent=a.first_name+" "+a.last_name+" · "+a.username;
- $("edit-form").querySelectorAll('input[name="roles"]').forEach(x=>x.checked=a.roles.includes(x.value));
- $("edit-admin").checked=a.is_admin;$("edit-active").checked=a.active;
+function selected(){return accounts.find(a=>a.user_id===accountId)}
+function adminView(view){
+ for(const [id,key] of [["admin-overview","overview"],["account-create","create"],["account-edit","edit"]])$(id).hidden=key!==view;
+ if(view==="overview"){accountId=null;$("edit-form").reset();$("edit-name").textContent="";}
+}
+function applyEditPermissions(){
+ const a=selected();if(!a||!me)return;
  $("edit-admin").disabled=!me.is_owner||a.user_id===me.user_id||a.is_owner;
  $("edit-active").disabled=a.user_id===me.user_id||a.is_owner;
  $("reset-password").disabled=a.user_id===me.user_id||(a.is_admin&&!me.is_owner);
 }
-async function refresh(){
- const data=await api("list");accounts=data.accounts||[];
- const prev=$("account-select").value;
- $("account-list").replaceChildren();$("account-select").replaceChildren();
- for(const a of accounts){
-  const row=document.createElement("li"),name=document.createElement("strong"),description=document.createElement("span");
-  name.textContent=a.first_name+" "+a.last_name;description.textContent=[a.username,...(a.is_admin?["Administrator"]:[]),...a.roles.map(r=>roleLabels[r]),a.active?"Aktiviert":"Deaktiviert"].join(" · ");
-  row.append(name,description);$("account-list").append(row);
-  const opt=document.createElement("option");opt.value=a.user_id;opt.textContent=a.username;$("account-select").append(opt);
- }
- if(accounts.some(a=>a.user_id===prev))$("account-select").value=prev;renderEdit();
+function renderEdit(){
+ const a=selected();if(!a){adminView("overview");return}
+ $("edit-name").textContent=a.first_name+" "+a.last_name+" · "+a.username;
+ $("edit-form").querySelectorAll('input[name="roles"]').forEach(x=>x.checked=a.roles.includes(x.value));
+ $("edit-admin").checked=a.is_admin;$("edit-active").checked=a.active;applyEditPermissions();
 }
+function renderAccounts(){
+ const list=$("account-list"),q=$("account-search").value.trim().toLocaleLowerCase("de"),filter=$("account-status").value;
+ list.replaceChildren();let count=0;
+ for(const a of [...accounts].sort((a,b)=>a.last_name.localeCompare(b.last_name,"de")||a.first_name.localeCompare(b.first_name,"de"))){
+  if(filter&&(filter==="active")!==!!a.active)continue;
+  if(q&&![a.first_name+" "+a.last_name,a.last_name+" "+a.first_name,a.username].some(n=>n.toLocaleLowerCase("de").includes(q)))continue;
+  count++;
+  const row=document.createElement("li"),button=document.createElement("button"),body=document.createElement("span"),name=document.createElement("strong"),description=document.createElement("span"),state=document.createElement("span"),arrow=document.createElement("span");
+  button.type="button";button.className="directory-row";body.className="directory-row-content";description.className="directory-meta";state.className="directory-account-status "+(a.active?"account-active":"account-inactive");arrow.className="inbox-chevron";arrow.setAttribute("aria-hidden","true");arrow.textContent="›";
+  name.textContent=a.first_name+" "+a.last_name;description.textContent=[a.username,...(a.is_admin?["Administrator"]:[]),...a.roles.map(r=>roleLabels[r])].join(" · ");state.textContent=a.active?"Aktiviert":"Deaktiviert";
+  body.append(name,description,state);button.append(body,arrow);row.append(button);list.append(row);
+  button.addEventListener("click",()=>{clearCredentials();accountId=a.user_id;adminView("edit");renderEdit();$("edit-cancel").focus();window.scrollTo({top:0,behavior:"instant"})});
+ }
+ $("account-summary").textContent=count===1?"1 Benutzerkonto":count+" Benutzerkonten";
+ if(!count){const empty=document.createElement("li");empty.textContent="Keine passenden Benutzerkonten gefunden.";list.append(empty)}
+}
+async function refresh(){
+ const session=token;const data=await api("list");if(session!==token||!me?.is_admin)return;accounts=data.accounts||[];renderAccounts();if(accountId)renderEdit();
+}
+function leaveAdmin(){clearCredentials();adminView("overview");$("create-form").reset();$("account-search").value="";$("account-status").value="";renderAccounts()}
+$("account-search").addEventListener("input",renderAccounts);$("account-status").addEventListener("change",renderAccounts);
+$("account-new").addEventListener("click",()=>{clearCredentials();$("create-form").reset();adminView("create");$("first-name").focus();window.scrollTo({top:0,behavior:"instant"})});
+$("create-cancel").addEventListener("click",()=>{if($("create-form").querySelector('button[type="submit"]').disabled)return;clearCredentials();adminView("overview");$("create-form").reset();$("account-new").focus()});
+$("edit-cancel").addEventListener("click",()=>{if($("edit-form").querySelector('button[type="submit"]').disabled)return;adminView("overview");$("account-new").focus()});
 $("login").addEventListener("submit",e=>{e.preventDefault();run(e.currentTarget,async()=>{
  const username=$("username").value.trim().toLowerCase(),password=$("password").value;
  if(!/^[a-z0-9]+\.[a-z0-9]+$/.test(username))throw new Error("Bitte Benutzernamen im Format vorname.nachname eingeben.");
@@ -62,14 +81,13 @@ $("password-form").addEventListener("submit",e=>{e.preventDefault();run(e.curren
  reset();status("Passwort geändert. Bitte mit dem neuen Passwort anmelden.");
 });});
 $("create-form").addEventListener("submit",e=>{e.preventDefault();run(e.currentTarget,async()=>{
- clearCredentials();const data=await api("create",{first_name:$("first-name").value,last_name:$("last-name").value,roles:roleInput(e.currentTarget),is_admin:$("create-admin").checked});
- $("create-form").reset();disclose(data);status("Benutzerkonto angelegt.");await refresh();
+ const session=token;clearCredentials();const data=await api("create",{first_name:$("first-name").value,last_name:$("last-name").value,roles:roleInput(e.currentTarget),is_admin:$("create-admin").checked});
+ if(session!==token||!me?.is_admin)return;$("create-form").reset();adminView("overview");disclose(data);status("Benutzerkonto angelegt.");await refresh();
 });});
-$("account-select").addEventListener("change",()=>{clearCredentials();renderEdit()});
 $("edit-form").addEventListener("submit",e=>{e.preventDefault();run(e.currentTarget,async()=>{
- const a=selected();if(!a)return;clearCredentials();await api("update",{user_id:a.user_id,roles:roleInput(e.currentTarget),is_admin:$("edit-admin").checked,active:$("edit-active").checked});status("Benutzerkonto gespeichert.");await refresh();
+ const a=selected();if(!a)return;const session=token;clearCredentials();await api("update",{user_id:a.user_id,roles:roleInput(e.currentTarget),is_admin:$("edit-admin").checked,active:$("edit-active").checked});if(session!==token||!me?.is_admin)return;adminView("overview");status("Benutzerkonto gespeichert.");await refresh();
 });});
-$("reset-password").addEventListener("click",()=>{const a=selected();if(!a||!confirm("Passwort für "+a.username+" zurücksetzen?"))return;run($("edit-form"),async()=>{clearCredentials();const data=await api("reset",{user_id:a.user_id});disclose(data);status("Passwort zurückgesetzt.");await refresh();});});
+$("reset-password").addEventListener("click",()=>{const a=selected();if(!a||!confirm("Passwort für "+a.username+" zurücksetzen?"))return;run($("edit-form"),async()=>{const session=token;clearCredentials();const data=await api("reset",{user_id:a.user_id});if(session!==token||!me?.is_admin)return;disclose(data);status("Passwort zurückgesetzt.");await refresh();});});
 
 // Theme preference is local to this device; no account or database data is stored.
 const preferredTheme=()=>{try{return localStorage.getItem("rfe-portal-theme")}catch{return null}};

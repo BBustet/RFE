@@ -16,6 +16,7 @@
   if(!account||account.must_change_password)return;
   if(view==="admin"&&!account.is_admin)return;
   if(!views.includes(view))return;
+  if(view!=="admin"&&!el("admin").hidden)leaveAdmin();
   for(const name of views)el(name).hidden=name!==view;
   el("member").hidden=view!=="dashboard";
   for(const b of el("portal-nav").querySelectorAll("[data-view]")){if(b.dataset.view===view||(b.dataset.view==="more"&&["admin","password-area"].includes(view)))b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")}

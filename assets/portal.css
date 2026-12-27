@@ -369,3 +369,27 @@ html[data-rfe-theme="dark"] .portal-page .status-dismiss:hover{background:#fffff
 html[data-rfe-theme="dark"] .portal-page .inbox-warning{background:#493b23;color:#ffe1a0}
 html[data-rfe-theme="dark"] .portal-page .inbox-unread{background:#263d56;color:#c4def5}
 @media(max-width:600px){.portal-page .inbox-row{padding:12px;gap:8px}.inbox-title{font-size:16px}.portal-page .ann-filters button{font-size:12px}.inbox-chevron{font-size:21px}}
+
+/* Member directory and account management */
+.portal-page .directory-filters{grid-template-columns:repeat(3,minmax(0,1fr))}
+.portal-page .members-list{display:flex;flex-direction:column;gap:8px}
+.portal-page .directory-row{appearance:none;display:flex;flex-direction:row;align-items:center;text-align:left;gap:12px;width:100%;min-height:64px;padding:12px 14px;border:1px solid var(--line);border-radius:11px;color:var(--ink);background:var(--surface);font:inherit;cursor:pointer;min-width:0}
+.portal-page .directory-row:hover{background:var(--surface-accent)}
+.directory-avatar{display:grid;place-items:center;flex:0 0 42px;height:42px;border-radius:50%;background:var(--surface-accent);color:var(--navy);font-weight:700;font-size:14px}
+.directory-row-content{display:flex;flex-direction:column;gap:4px;flex:1;min-width:0;overflow-wrap:anywhere}
+.directory-row-content strong{color:var(--navy);font-size:16px}
+.portal-page .directory-meta{font-size:13px;color:var(--muted);line-height:1.35}
+.portal-page .directory-account-list{border:0;display:grid;gap:8px}
+.portal-page .directory-account-list li{padding:0;border:0;min-width:0}
+.portal-page .directory-account-status{font-size:12px;font-weight:650;align-self:flex-start;border-radius:6px;padding:2px 7px;background:var(--surface-accent);color:var(--navy)}
+.portal-page .directory-account-status.account-inactive{background:#ffefeb;color:#9e2c22}
+html[data-rfe-theme="dark"] .portal-page .directory-account-status.account-inactive{background:#522d30;color:#ffd2cd}
+.portal-page .directory-detail h2{margin:18px 0 10px}
+.profile-data{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:0;margin:0 0 20px}
+.profile-data dt,.profile-data dd{padding:12px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.profile-data dt{font-weight:650;color:var(--muted);padding-right:10px}
+.profile-data dd{margin:0;white-space:pre-line}
+.portal-page #account-new{width:auto;margin:0;min-height:44px}
+.portal-page #account-create .event-form-section,.portal-page #account-edit .event-form-section{padding-bottom:12px}
+@media(max-width:700px){.portal-page .directory-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.directory-filters>div:first-child{grid-column:1/-1}}
+@media(max-width:520px){.portal-page .directory-filters{grid-template-columns:minmax(0,1fr)}.portal-page .directory-row{padding:10px;gap:9px}.profile-data{grid-template-columns:minmax(0,1fr)}.profile-data dt{padding:10px 0 2px;border:0}.profile-data dd{padding:0 0 10px}.portal-page #account-new{width:100%}}
