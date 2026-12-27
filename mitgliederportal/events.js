@@ -19,14 +19,14 @@
   for(const name of views)el(name).hidden=name!==view;
   el("member").hidden=view!=="dashboard";
   for(const b of el("portal-nav").querySelectorAll("[data-view]")){if(b.dataset.view===view||(b.dataset.view==="more"&&["admin","password-area"].includes(view)))b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")}
-  if(view==="events"){renderEvents();load().catch(showError)}
+  if(view==="events"){renderEvents();load().catch(showError)}else if(!el("event-editor").hidden)closeEditor();
   if(view==="announcements")window.rfeAnnouncements?.open();
   if(view==="members")window.rfeMembers?.open(ownProfile);else window.rfeMembers?.close();
   window.scrollTo({top:0,behavior:"instant"});
  }
  function showError(e){if(!account)return;if(e.code===401){reset();status("Die Sitzung ist abgelaufen. Bitte erneut anmelden.",true)}else status(e.message||"Termine konnten nicht geladen werden.",true)}
  async function load(){const stamp=epoch;const response=await api("events.list");if(stamp!==epoch||!account)return;data={events:response.events||[],notices:response.notices||[],overdue:response.overdue||[],can_manage:!!response.can_manage};renderAll()}
- function renderAll(){el("event-new").hidden=!data.can_manage;renderDashboard();renderEvents()}
+ function renderAll(){el("event-new").hidden=!data.can_manage||!el("event-editor").hidden;renderDashboard();renderEvents()}
  function renderDashboard(){
   const target=el("next-event");target.replaceChildren();const e=data.events.find(x=>x.event_date+"T"+time(x.starts)>=localNow());
   if(e){target.append(node("strong",e.title,"next-event-title"),node("p",when(e),"event-small"));if(e.venue)target.append(node("p",e.venue,"event-small"));if(e.eligible){const label=responseLabel(e.my_answer,e.maybe_overdue);target.append(node("span",e.my_answer?"Rückmeldung: "+label:"Rückmeldung offen","response-badge badge-"+(e.my_answer||"open")));target.append(button("Rückmeldung ansehen",()=>showParticipation(e)))}}
@@ -38,6 +38,11 @@
   for(const o of data.overdue){const row=node("div",undefined,"notice-row notice-warning");row.append(node("span","Ungeklärt: "+o.name+" · "+o.title),button("Zum Termin",()=>{const event=data.events.find(x=>x.id===o.event_id);if(event)showParticipation(event)}));notice.append(row)}
   if(!unread.length&&!own.length&&!data.overdue.length)notice.append(node("p","Keine neuen Terminbenachrichtigungen."));
   else for(const n of unread){const row=node("div",undefined,"notice-row");row.append(node("span",n.message),button("Gelesen",async()=>{try{await api("events.read",{notice_id:n.id});await load()}catch(e){showError(e)}}));notice.append(row)}
+ }
+ function isPast(e){
+  const now=localNow();if(!e.ends)return e.event_date<now.slice(0,10);
+  let date=e.event_date;if(time(e.ends)<time(e.starts)){const d=new Date(date+"T12:00:00Z");d.setUTCDate(d.getUTCDate()+1);date=d.toISOString().slice(0,10)}
+  return date+"T"+time(e.ends)<=now;
  }
  function filtered(){const k=el("event-kind-filter").value;return data.events.filter(e=>!k||e.kind===k)}
  function renderCalendar(events){
@@ -56,17 +61,44 @@
  }
  function responseLabel(answer,overdue=false){return overdue?"Ungeklärt":({yes:"Zusage",no:"Absage",maybe:"Vielleicht"}[answer]||"Offen")}
  function cutoffLabel(stamp){return stamp?dateLabel(stamp.slice(0,10))+", "+stamp.slice(11,16)+" Uhr":""}
- function showParticipation(e){calendarMode=false;el("event-kind-filter").value="";openParticipation.add(e.id);setView("events");requestAnimationFrame(()=>document.getElementById("participation-"+e.id)?.scrollIntoView({block:"start"}))}
+ function showParticipation(e){calendarMode=false;el("event-kind-filter").value="";if(!el("event-editor").hidden)closeEditor();openParticipation.add(e.id);if(isPast(e))el("event-archive").open=true;setView("events");requestAnimationFrame(()=>document.getElementById("participation-"+e.id)?.scrollIntoView({block:"start"}))}
  function selectable(values,current){const select=node("select");for(const v of values){const o=node("option",responseLabel(v));o.value=v;select.append(o)}if(values.includes(current))select.value=current;return select}
- function responseForm(e,info,requestMode){
-  const form=node("form",undefined,"response-form");const label=node("label",requestMode?"Gewünschte Rückmeldung":"Deine Rückmeldung");
-  const values=info.allow_maybe?["yes","no","maybe"]:["yes","no"];const select=selectable(values,info.own_answer);label.append(select);form.append(label);
-  const reasonLabel=node("label",requestMode?"Begründung (freiwillig)":"Absagebegründung (freiwillig)");const reason=node("textarea");reason.rows=2;reason.maxLength=500;reason.value=info.own_reason||"";reasonLabel.append(reason);form.append(reasonLabel);
-  const sync=()=>{reasonLabel.hidden=!requestMode&&select.value!=="no"};sync();select.addEventListener("change",sync);
-  const save=node("button",requestMode?"Änderung anfragen":"Rückmeldung speichern","action");save.type="submit";form.append(save);
-  form.addEventListener("submit",ev=>{ev.preventDefault();run(form,async()=>{
-   await api(requestMode?"events.request":"events.respond",{event_id:e.id,answer:select.value,reason:reason.value});openParticipation.add(e.id);await load();status(requestMode?"Änderungsanfrage gesendet. Die bisherige Rückmeldung bleibt gültig.":"Rückmeldung gespeichert.");
-  })});return form;
+ function quickResponses(e){
+  const wrap=node("div",undefined,"quick-responses");const controls=node("div",undefined,"quick-response-buttons");const inline=node("div",undefined,"quick-response-feedback");inline.setAttribute("aria-live","polite");
+  const current=node("p","Deine Rückmeldung: "+responseLabel(e.my_answer,e.maybe_overdue),"response-current");
+  wrap.append(current,controls);
+  const started=e.event_date+"T"+time(e.starts)<=localNow();
+  let busy=false;
+  async function submit(answer,reason,requestMode){
+   await api(requestMode?"events.request":"events.respond",{event_id:e.id,answer,reason});
+   if(requestMode)openParticipation.add(e.id);
+   await load();status(requestMode?"Änderungsanfrage gesendet. Die bisherige Rückmeldung bleibt gültig.":"Rückmeldung gespeichert.");
+  }
+  async function choose(answer){
+   if(busy||!account)return;busy=true;const stamp=epoch;inline.replaceChildren(node("p","Rückmeldung wird geprüft …","event-small"));
+   controls.querySelectorAll("button").forEach(b=>b.disabled=true);
+   try{
+    const info=await api("events.detail",{event_id:e.id});
+    if(stamp!==epoch||!wrap.isConnected||!account)return;
+    inline.replaceChildren();
+    if(info.pending_id){inline.append(node("p","Deine Änderungsanfrage wartet auf eine Entscheidung.","notice"));return}
+    if(!info.eligible||(!info.can_direct&&!info.can_request)){inline.append(node("p","Rückmeldungen sind geschlossen.","event-small"));return}
+    if(answer==="maybe"&&!info.allow_maybe){inline.append(node("p","Vielleicht ist nicht mehr möglich. Bitte Zusage oder Absage wählen.","notice"));return}
+    const requestMode=!info.can_direct&&info.can_request;
+    if(!requestMode&&answer!=="no"){await submit(answer,"",false);return}
+    const form=node("form",undefined,"response-form");form.append(node("p",(requestMode?"Änderung anfragen: ":"Absage bestätigen: ")+responseLabel(answer),"response-current"));
+    const label=node("label",requestMode?"Begründung (freiwillig)":"Absagebegründung (freiwillig)");const reason=node("textarea");reason.rows=2;reason.maxLength=500;if(!requestMode&&info.own_answer==="no")reason.value=info.own_reason||"";label.append(reason);form.append(label);
+    const actions=node("div",undefined,"request-actions");const save=node("button",requestMode?"Änderung anfragen":"Absage speichern","action compact-action");save.type="submit";actions.append(save,button("Abbrechen",()=>inline.replaceChildren()));form.append(actions);
+    form.addEventListener("submit",ev=>{ev.preventDefault();if(busy)return;busy=true;save.disabled=true;submit(answer,reason.value,requestMode).catch(err=>{showError(err);inline.append(node("p",err.message,"status error"));save.disabled=false}).finally(()=>busy=false)});
+    inline.append(form);reason.focus();
+   }catch(err){if(stamp===epoch){showError(err);inline.replaceChildren(node("p",err.message||"Rückmeldung fehlgeschlagen.","status error"))}}
+   finally{busy=false;controls.querySelectorAll("button").forEach(b=>b.disabled=started||(b.dataset.answer==="maybe"&&e.maybe_cutoff&&localNow()>e.maybe_cutoff.slice(0,16)))}
+  }
+  for(const a of ["yes","maybe","no"]){const b=button(responseLabel(a),()=>choose(a),"quick-answer quick-answer-"+a);b.dataset.answer=a;b.setAttribute("aria-pressed",String(a===e.my_answer));b.disabled=started||(a==="maybe"&&e.maybe_cutoff&&localNow()>e.maybe_cutoff.slice(0,16));controls.append(b)}
+  if(started)wrap.append(node("p","Rückmeldungen geschlossen.","event-small"));
+  else if(e.response_deadline&&localNow()>e.response_deadline.slice(0,16)&&!(e.my_answer==="maybe"&&localNow()<=e.maybe_cutoff?.slice(0,16)))wrap.append(node("p","Änderungen sind nur noch per Anfrage möglich.","event-small"));
+  if(e.response_deadline)wrap.append(node("p","Rückmeldefrist: "+cutoffLabel(e.response_deadline),"event-small"));
+  wrap.append(inline);return wrap;
  }
  function createManagerForm(e,info){
    const form=node("form",undefined,"response-form manager-response");form.append(node("h4","Rückmeldung für ein Mitglied bearbeiten"));
@@ -87,8 +119,7 @@
     panel.append(node("h4","Deine Teilnahme"),node("p","Aktuell: "+responseLabel(info.own_answer,e.maybe_overdue),"response-current"));
     if(info.maybe_cutoff)panel.append(node("p","Vielleicht verbindlich klären bis "+cutoffLabel(info.maybe_cutoff)+".","event-small"));
     if(info.pending_id)panel.append(node("p","Deine Änderungsanfrage wartet auf eine Entscheidung. Die bisherige Rückmeldung bleibt gültig.","notice"));
-    else if(info.can_direct)panel.append(responseForm(e,info,false));
-    else if(info.can_request)panel.append(responseForm(e,info,true));
+    else if(info.can_direct||info.can_request)panel.append(node("p","Deine Rückmeldung kannst du oben über die farbigen Schaltflächen ändern.","event-small"));
     else panel.append(node("p","Rückmeldungen sind für diesen Termin geschlossen.","event-small"));
    }
    const participants=info.participants||[],counts={yes:0,no:0,maybe:0,open:0,overdue:0};
@@ -97,7 +128,7 @@
    const metrics=node("div",undefined,"response-counts");for(const k of ["yes","no","maybe","overdue","open"]){const item=node("div",undefined,"response-count count-"+k);item.append(node("strong",String(counts[k])),node("span",responseLabel(k==="open"?null:k,k==="overdue")));metrics.append(item)}panel.append(metrics);
    const list=node("ul",undefined,"participant-list");
    for(const p of participants){const row=node("li");const name=node("strong",p.name);const badge=node("span",responseLabel(p.answer,p.overdue),"response-badge badge-"+(p.overdue?"overdue":p.answer||"open"));row.append(name,badge);if(p.reason)row.append(node("p",p.reason,"participant-reason"));list.append(row)}
-   if(!participants.length)panel.append(node("p","Für diesen Termin sind derzeit keine Benutzer in den ausgewählten Gruppen."));else panel.append(list);
+   if(!participants.length)panel.append(node("p","Für diesen Termin sind derzeit keine Benutzer in den ausgewählten Gruppen."));else {const names=node("details",undefined,"participant-names");names.append(node("summary","Teilnehmernamen anzeigen"),list);panel.append(names)}
    const requests=info.requests||[];
    if(requests.length){panel.append(node("h4",info.can_manage?"Änderungsanfragen":"Deine Änderungsanfragen"));for(const q of requests){
     const row=node("div",undefined,"request-card");row.append(node("strong",q.name+" · "+responseLabel(q.desired)),node("p",({pending:"Offen",approved:"Genehmigt",rejected:"Abgelehnt"})[q.status]||q.status,"event-small"));
@@ -105,24 +136,23 @@
     if(info.can_manage&&q.status==="pending"){const actions=node("div",undefined,"request-actions");for(const [decision,label] of [["approved","Genehmigen"],["rejected","Ablehnen"]])actions.append(button(label,async ev=>{if(!confirm("Änderungsanfrage "+(decision==="approved"?"genehmigen":"ablehnen")+"?"))return;const b=ev.currentTarget;b.disabled=true;try{await api("events.decide",{event_id:e.id,request_id:q.id,decision});openParticipation.add(e.id);await load();status("Entscheidung gespeichert.")}catch(err){showError(err);b.disabled=false}},decision==="approved"?"action compact-action":"secondary-button"));row.append(actions)}
     panel.append(row)
    }}
-   if(info.can_manage&&participants.length)panel.append(createManagerForm(e,info));
+   if(info.can_manage&&participants.length){const manage=node("details",undefined,"participant-names");manage.append(node("summary","Rückmeldungen verwalten"),createManagerForm(e,info));panel.append(manage)}
   }catch(err){if(!panel.isConnected)return;panel.replaceChildren(node("p",err.message||"Teilnehmer konnten nicht geladen werden.","status error"))}
  }
  function eventCard(e){
-  const card=node("article",undefined,"event-card");
-  const heading=node("div",undefined,"event-card-head");const title=node("div");title.append(node("span",kindLabels[e.kind]||e.kind,"event-kind"),node("h3",e.title));heading.append(title);
-  if(data.can_manage)heading.append(button("Bearbeiten",()=>openEditor(e)));
-  card.append(heading,node("p",when(e),"event-date-line"));
-  if(e.venue)card.append(node("p",e.venue,"event-small"));
+  const card=node("article",undefined,"event-card compact-event");
+  const heading=node("div",undefined,"event-card-head");const stamp=node("div",undefined,"event-date-tile");const d=new Date(e.event_date+"T12:00:00");stamp.append(node("span",new Intl.DateTimeFormat("de-DE",{month:"short"}).format(d)),node("strong",String(d.getDate()).padStart(2,"0")),node("span",new Intl.DateTimeFormat("de-DE",{weekday:"short"}).format(d)));
+  const title=node("div",undefined,"compact-event-title");title.append(node("span",kindLabels[e.kind]||e.kind,"event-kind kind-"+e.kind),node("h3",e.title),node("p",when(e),"event-date-line"));if(e.venue)title.append(node("p",e.venue,"event-small"));
+  heading.append(stamp,title);card.append(heading);
+  if(e.eligible)card.append(quickResponses(e));
   const details=node("details",undefined,"event-more"),summary=node("summary","Details anzeigen");details.append(summary);
   const list=node("dl",undefined,"event-details-list");
   const add=(name,value)=>{if(!value)return;list.append(node("dt",name),node("dd",value))};
   add("Treffpunkt",e.meeting_place);add("Treffzeit",time(e.meeting_time)?time(e.meeting_time)+" Uhr":"");add("Veranstaltungsort",e.venue);add("Uniform / Kleiderordnung",e.dress);add("Zusätzliche Informationen",e.details);
   if(e.response_deadline)add("Rückmeldefrist",dateLabel(e.response_deadline.slice(0,10))+", "+e.response_deadline.slice(11,16)+" Uhr");
   add("Benutzergruppen",(e.groups||[]).map(x=>groupLabels[x]||x).join(", "));
-  details.append(list);card.append(details);
-  if(e.eligible)card.append(node("p","Deine Rückmeldung: "+responseLabel(e.my_answer,e.maybe_overdue),"event-small"));
-  const participation=node("details",undefined,"event-more participation");participation.id="participation-"+e.id;participation.append(node("summary","Teilnahme und Teilnehmer"));const panel=node("div",undefined,"participation-panel");participation.append(panel);card.append(participation);
+  details.append(list);if(data.can_manage)details.append(button("Bearbeiten",()=>openEditor(e)));card.append(details);
+  const participation=node("details",undefined,"event-more participation");participation.id="participation-"+e.id;participation.append(node("summary","Teilnehmerübersicht"));const panel=node("div",undefined,"participation-panel");participation.append(panel);card.append(participation);
   participation.addEventListener("toggle",()=>{if(!participation.isConnected)return;if(participation.open){openParticipation.add(e.id);loadParticipation(e,panel)}else openParticipation.delete(e.id)});
   if(openParticipation.has(e.id))participation.open=true;
   return card;
@@ -133,7 +163,10 @@
   el("event-list-mode").setAttribute("aria-pressed",String(!calendarMode));el("event-calendar-mode").setAttribute("aria-pressed",String(calendarMode));
   let shown=events;
   if(calendarMode){renderCalendar(events);const prefix=isoDay(month.getFullYear(),month.getMonth(),1).slice(0,7);shown=events.filter(e=>selectedDay?e.event_date===selectedDay:e.event_date.startsWith(prefix))}
-  const out=el("event-results");out.replaceChildren();if(!shown.length)out.append(node("p","Keine Termine in dieser Ansicht.","empty-state"));else for(const e of shown)out.append(eventCard(e));
+  const archive=el("event-archive"),past=el("event-past-results"),out=el("event-results");out.replaceChildren();past.replaceChildren();
+  const ordered=[...shown].sort((a,b)=>(a.event_date+a.starts).localeCompare(b.event_date+b.starts));const future=calendarMode?ordered:ordered.filter(e=>!isPast(e));const previous=calendarMode?[]:ordered.filter(isPast).reverse();
+  if(!future.length)out.append(node("p",calendarMode?"Keine Termine in dieser Ansicht.":"Keine bevorstehenden Termine.","empty-state"));else future.forEach(e=>out.append(eventCard(e)));
+  archive.hidden=calendarMode||!previous.length;el("event-archive-count").textContent=String(previous.length);if(!archive.hidden)previous.forEach(e=>past.append(eventCard(e)));
  }
  function openEditor(e=null){
   if(!data.can_manage)return;editId=e?.id||null;el("event-editor-title").textContent=e?"Termin bearbeiten":"Termin erstellen";el("event-form").reset();
@@ -141,9 +174,9 @@
   if(e)for(const [id,key] of Object.entries(fields)){let v=e[key]||"";if(["starts","ends","meeting_time"].includes(key))v=time(v);if(key==="response_deadline")v=v.slice(0,16);el(id).value=v}
   else el("event-date").value=localNow().slice(0,10);
   el("event-form").querySelectorAll('[name="event-groups"]').forEach(x=>x.checked=!!e?.groups?.includes(x.value));
-  el("event-editor").hidden=false;el("event-editor").scrollIntoView({block:"start"});el("event-title-input").focus();
+  el("event-overview").hidden=true;el("event-new").hidden=true;el("event-editor").hidden=false;el("event-editor").scrollIntoView({block:"start"});el("event-title-input").focus();
  }
- function closeEditor(){editId=null;el("event-editor").hidden=true;el("event-form").reset()}
+ function closeEditor(){editId=null;el("event-editor").hidden=true;el("event-overview").hidden=false;el("event-new").hidden=!data.can_manage;el("event-form").reset()}
  el("portal-nav").addEventListener("click",e=>{const b=e.target.closest("[data-view]");if(b)setView(b.dataset.view)});
  document.querySelectorAll("[data-shortcut]").forEach(b=>b.addEventListener("click",()=>setView(b.dataset.shortcut==="own-profile"?"members":b.dataset.shortcut,b.dataset.shortcut==="own-profile")));
  el("dashboard-events").addEventListener("click",()=>setView("events"));el("dashboard-refresh").addEventListener("click",()=>load().catch(showError));
@@ -160,7 +193,7 @@
   closeEditor();await load();status("Termin gespeichert.");
  })});
  window.rfePlanner={
-  start(a){account=a;if(a.must_change_password)return;epoch++;const [y,m]=localNow().split("-").map(Number);month=new Date(y,m-1,1);selectedDay=null;calendarMode=false;el("portal-nav").hidden=false;el("nav-admin").hidden=!a.is_admin;el("more-admin").hidden=!a.is_admin;el("portal-shell").classList.add("wide");setView("dashboard");load().catch(showError);window.rfeAnnouncements?.start(a);window.rfeMembers?.start(a)},
-  stop(){window.rfeMembers?.stop();window.rfeAnnouncements?.stop();epoch++;account=null;openParticipation.clear();data={events:[],notices:[],overdue:[],can_manage:false};closeEditor();for(const id of ["portal-nav","dashboard","events","announcements","members","more"])el(id).hidden=true;for(const id of ["next-event","event-results","event-notices","calendar-days"])el(id).replaceChildren()}
+  start(a){account=a;if(a.must_change_password)return;epoch++;const [y,m]=localNow().split("-").map(Number);month=new Date(y,m-1,1);selectedDay=null;calendarMode=false;el("event-archive").open=false;el("portal-nav").hidden=false;el("nav-admin").hidden=!a.is_admin;el("more-admin").hidden=!a.is_admin;el("portal-shell").classList.add("wide");setView("dashboard");load().catch(showError);window.rfeAnnouncements?.start(a);window.rfeMembers?.start(a)},
+  stop(){window.rfeMembers?.stop();window.rfeAnnouncements?.stop();epoch++;account=null;openParticipation.clear();data={events:[],notices:[],overdue:[],can_manage:false};closeEditor();for(const id of ["portal-nav","dashboard","events","announcements","members","more"])el(id).hidden=true;for(const id of ["next-event","event-results","event-past-results","event-notices","calendar-days"])el(id).replaceChildren()}
  };
 })();
