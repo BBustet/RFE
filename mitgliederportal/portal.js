@@ -4,7 +4,8 @@ const $=id=>document.getElementById(id);
 let token="", me=null, accounts=[];
 const roleLabels={vorstand:"Vorstand",aktiv:"Aktives Mitglied",unterstuetzer:"Unterstützer"};
 const setHidden=(id,hidden)=>{$(id).hidden=hidden};
-function status(message="",error=false){$("status").textContent=message;$("status").classList.toggle("error",error);}
+function status(message="",error=false){const notice=$("status-notice");notice.hidden=!message;notice.classList.toggle("error",error);$("status").classList.toggle("error",error);$("status").textContent=message;}
+$("status-dismiss").addEventListener("click",()=>status());
 function disclose(data){$("credentials").hidden=false;$("credentials").textContent="Benutzername: "+data.username+"\nVorläufiges Passwort: "+data.temporary_password+"\nBitte sicher weitergeben. Das Passwort wird nur jetzt angezeigt."}
 function clearCredentials(){$("credentials").hidden=true;$("credentials").textContent=""}
 async function request(path,body,access="",method="POST"){

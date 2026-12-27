@@ -336,3 +336,12 @@ html[data-rfe-theme="dark"] .portal-page .quick-answer-no{background:#522d30;col
 html[data-rfe-theme="dark"] .portal-page .kind-probe{background:#263d56;color:#c4def5}
 html[data-rfe-theme="dark"] .portal-page .kind-veranstaltung{background:#423253;color:#e9cafb}
 @media(max-width:600px){.compact-event .event-card-head{gap:10px}.compact-event .event-date-tile{flex-basis:54px}.compact-event-title h3{font-size:18px}.quick-answer{font-size:12px;min-height:48px}.event-form-section{padding:10px 10px 0}.compact-event{gap:9px}}
+
+/* Dismissible status feedback; new messages automatically reappear. */
+.portal-page .status-notice{display:flex;align-items:center;gap:8px;margin:0 0 20px;padding:4px 5px 4px 12px;border-radius:10px;background:var(--surface-accent);color:var(--navy)}
+.portal-page .status-notice.error{background:#ffefeb;color:#9e2c22}
+.portal-page .status-notice #status{margin:0;padding:7px 0;background:transparent!important;flex:1;min-width:0;overflow-wrap:anywhere;font-size:14px}
+.status-dismiss{display:grid;place-items:center;flex:0 0 44px;width:44px;height:44px;min-height:44px;border:0;border-radius:7px;background:transparent;color:inherit;font:inherit;font-size:27px;line-height:1;cursor:pointer}
+.status-dismiss:hover{background:#0000000c}
+html[data-rfe-theme="dark"] .portal-page .status-notice.error{background:#522d30;color:#ffd2cd}
+html[data-rfe-theme="dark"] .portal-page .status-dismiss:hover{background:#ffffff14}
