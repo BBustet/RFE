@@ -2,6 +2,23 @@
 const URL="https://jidfudrhcifplvzzostl.supabase.co", KEY="sb_publishable_BeLSDHko18lPx61DuG0I0g_BOG4T0oc";
 const $=id=>document.getElementById(id);
 let token="", me=null, accounts=[], accountId=null;
+const SESSION_KEY="rfe-session-v1",SESSION_LIMIT=30*24*60*60*1000;
+let authEpoch=0,refreshToken="",sessionId="",sessionUntil=0,accessUntil=0,remember=false,refreshing=null,expiryTimer=null;
+function stored(){try{return JSON.parse(localStorage.getItem(SESSION_KEY)||"null")}catch{return null}}
+function clearStored(id){try{const old=stored();if(!id||old?.id===id)localStorage.removeItem(SESSION_KEY)}catch{}}
+function writeStored(){if(!remember||!refreshToken||!sessionId)return;try{localStorage.setItem(SESSION_KEY,JSON.stringify({id:sessionId,refresh:refreshToken,until:sessionUntil}))}catch{remember=false}}
+function jwtPayload(value){try{const part=value.split(".")[1].replace(/-/g,"+").replace(/_/g,"/");return JSON.parse(atob(part.padEnd(Math.ceil(part.length/4)*4,"=")))}catch{return {}}}
+function scheduleExpiry(){clearTimeout(expiryTimer);if(sessionUntil)expiryTimer=setTimeout(()=>{if(Date.now()>=sessionUntil){reset();status("Die 30-tägige Sitzung ist abgelaufen. Bitte erneut anmelden.",true)}else scheduleExpiry()},Math.min(2147483647,Math.max(1,sessionUntil-Date.now())))}
+function adoptToken(data){if(!data.access_token)throw Error("Anmeldung fehlgeschlagen.");token=data.access_token;const payload=jwtPayload(token);if(sessionId&&payload.session_id&&sessionId!==payload.session_id)throw Error("Ungültige Sitzung.");sessionId=payload.session_id||sessionId;refreshToken=data.refresh_token||refreshToken;accessUntil=Number(payload.exp)*1000||Date.now()+((data.expires_in||3600)*1000);writeStored();scheduleExpiry()}
+async function ensureToken(){if(!sessionUntil||Date.now()>=sessionUntil){const e=Error("Sitzung abgelaufen.");e.code=401;throw e}if(token&&Date.now()<accessUntil-60000)return token;if(!refreshToken){const e=Error("Bitte erneut anmelden.");e.code=401;throw e}if(refreshing)return refreshing;
+ const stamp=authEpoch,id=sessionId;
+ const work=async()=>{if(stamp!==authEpoch)throw Error("Sitzung beendet.");if(remember){const old=stored();if(!old||old.id!==id||old.until<=Date.now()){const e=Error("Sitzung beendet.");e.code=401;throw e}refreshToken=old.refresh}
+ let data;try{data=await request("/auth/v1/token?grant_type=refresh_token",{refresh_token:refreshToken})}catch(e){if(e.code===400)e.code=401;throw e}if(stamp!==authEpoch)throw Error("Sitzung beendet.");adoptToken(data);return token};
+ const promise=(remember&&navigator.locks?navigator.locks.request("rfe-auth-refresh",work):work());refreshing=promise;try{return await promise}finally{if(refreshing===promise)refreshing=null}
+}
+async function authenticatedRequest(path,body){const stamp=authEpoch;try{const t=await ensureToken();if(stamp!==authEpoch)throw Error("Sitzung beendet.");return await request(path,body,t)}catch(e){if(stamp===authEpoch&&(e.code===401||e.code===400&&!token)){reset();status("Die Sitzung ist abgelaufen. Bitte erneut anmelden.",true)}throw e}}
+window.addEventListener("storage",e=>{if(e.key!==SESSION_KEY||!remember||!sessionId)return;const next=stored();if(!next||next.id!==sessionId){reset();status("Die Sitzung wurde in einem anderen Tab beendet.",true)}});
+
 const roleLabels={vorstand:"Vorstand",aktiv:"Aktives Mitglied",unterstuetzer:"Unterstützer"};
 const setHidden=(id,hidden)=>{$(id).hidden=hidden};
 function status(message="",error=false){const notice=$("status-notice");notice.hidden=!message;notice.classList.toggle("error",error);$("status").classList.toggle("error",error);$("status").textContent=message;}
@@ -14,9 +31,9 @@ async function request(path,body,access="",method="POST"){
  let data={};try{data=await res.json()}catch{}
  if(!res.ok){const e=new Error(data?.error&&typeof data.error==="string"?data.error:"Die Anfrage konnte nicht ausgeführt werden.");e.code=res.status;throw e;}return data;
 }
-async function api(action,body={}){return request("/functions/v1/rfe-portal",{action,...body},token)}
+async function api(action,body={}){return authenticatedRequest("/functions/v1/rfe-portal",{action,...body})}
 async function run(form,fn){const buttons=[...form.querySelectorAll("button")];buttons.forEach(b=>b.disabled=true);status();try{await fn()}catch(e){if(e.code===401&&token){reset();status("Die Sitzung ist abgelaufen. Bitte erneut anmelden.",true)}else status(e.message||"Ein unerwarteter Fehler ist aufgetreten.",true)}finally{buttons.forEach(b=>b.disabled=false);if(me?.is_admin)applyEditPermissions()}}
-function reset(){window.rfePlanner?.stop();token="";me=null;accounts=[];clearCredentials();["member","admin","password-area","logout","more"].forEach(x=>setHidden(x,true));setHidden("login",false);$("login").reset();$("password-form").reset();$("account-list").replaceChildren();accountId=null;adminView("overview");$("account-search").value="";$("account-status").value="";$("account-summary").textContent="";$("create-form").reset();$("edit-form").reset();$("portal-shell").classList.remove("wide");}
+function reset(){const id=sessionId;authEpoch++;clearTimeout(expiryTimer);if(id)clearStored(id);else if(remember)clearStored();refreshToken="";sessionId="";sessionUntil=0;accessUntil=0;remember=false;refreshing=null;window.rfePlanner?.stop();token="";me=null;accounts=[];clearCredentials();["member","admin","password-area","logout","more"].forEach(x=>setHidden(x,true));setHidden("login",false);$("login").reset();$("password-form").reset();$("account-list").replaceChildren();accountId=null;adminView("overview");$("account-search").value="";$("account-status").value="";$("account-summary").textContent="";$("create-form").reset();$("edit-form").reset();$("portal-shell").classList.remove("wide");}
 function roleInput(form){return [...form.querySelectorAll('input[name="roles"]:checked')].map(e=>e.value)}
 function showProfile(){
  setHidden("login",true);setHidden("logout",false);setHidden("password-area",false);setHidden("member",me.must_change_password);setHidden("admin",!me.is_admin||me.must_change_password);
@@ -61,7 +78,7 @@ function renderAccounts(){
  if(!count){const empty=document.createElement("li");empty.textContent="Keine passenden Benutzerkonten gefunden.";list.append(empty)}
 }
 async function refresh(){
- const session=token;const data=await api("list");if(session!==token||!me?.is_admin)return;accounts=data.accounts||[];renderAccounts();if(accountId)renderEdit();
+ const session=authEpoch;const data=await api("list");if(session!==authEpoch||!me?.is_admin)return;accounts=data.accounts||[];renderAccounts();if(accountId)renderEdit();
 }
 function leaveAdmin(){clearCredentials();adminView("overview");$("create-form").reset();$("account-search").value="";$("account-status").value="";renderAccounts()}
 $("account-search").addEventListener("input",renderAccounts);$("account-status").addEventListener("change",renderAccounts);
@@ -71,26 +88,34 @@ $("edit-cancel").addEventListener("click",()=>{if($("edit-form").querySelector('
 $("login").addEventListener("submit",e=>{e.preventDefault();run(e.currentTarget,async()=>{
  const username=$("username").value.trim().toLowerCase(),password=$("password").value;
  if(!/^[a-z0-9]+\.[a-z0-9]+$/.test(username))throw new Error("Bitte Benutzernamen im Format vorname.nachname eingeben.");
- try{const data=await request("/auth/v1/token?grant_type=password",{email:username+"@rfe.invalid",password});token=data.access_token;const result=await api("me");me=result.account;}catch(err){reset();throw new Error("Anmeldung fehlgeschlagen. Prüfe deine Zugangsdaten oder wende dich an den Administrator.");}
+ try{const data=await request("/auth/v1/token?grant_type=password",{email:username+"@rfe.invalid",password});clearStored();remember=$("remember-session").checked;sessionUntil=Date.now()+SESSION_LIMIT;adoptToken(data);const result=await api("me");me=result.account;if(me.must_change_password){clearStored(sessionId);remember=false;}}catch(err){reset();throw new Error("Anmeldung fehlgeschlagen. Prüfe deine Zugangsdaten oder wende dich an den Administrator.");}
  $("login").reset();showProfile();window.rfePlanner?.start(me);if(me.is_admin&&!me.must_change_password)await refresh();status(me.must_change_password?"Bitte ändere zuerst dein vorläufiges Passwort.":"Erfolgreich angemeldet.");
 });});
-$("logout").addEventListener("click",async()=>{const t=token;$("logout").disabled=true;try{await Promise.race([window.rfePush?.logout(),new Promise(r=>setTimeout(r,3500))])}catch{}if(t!==token){$("logout").disabled=false;return}reset();$("logout").disabled=false;try{if(t)await request("/auth/v1/logout?scope=local",undefined,t)}catch{}status("Abgemeldet.");});
+$("logout").addEventListener("click",async()=>{const stamp=authEpoch;$("logout").disabled=true;let t="";try{t=await ensureToken();await Promise.race([window.rfePush?.logout(),new Promise(r=>setTimeout(r,3500))])}catch{}if(stamp!==authEpoch){$("logout").disabled=false;return}reset();$("logout").disabled=false;try{if(t)await request("/auth/v1/logout?scope=local",undefined,t)}catch{}status("Abgemeldet.");});
 $("password-form").addEventListener("submit",e=>{e.preventDefault();run(e.currentTarget,async()=>{
  if($("new-password").value!==$("confirm-password").value)throw new Error("Die neuen Passwörter stimmen nicht überein.");
  await api("changePassword",{current:$("current-password").value,password:$("new-password").value});
  reset();status("Passwort geändert. Bitte mit dem neuen Passwort anmelden.");
 });});
 $("create-form").addEventListener("submit",e=>{e.preventDefault();run(e.currentTarget,async()=>{
- const session=token;clearCredentials();const data=await api("create",{first_name:$("first-name").value,last_name:$("last-name").value,roles:roleInput(e.currentTarget),is_admin:$("create-admin").checked});
- if(session!==token||!me?.is_admin)return;$("create-form").reset();adminView("overview");disclose(data);status("Benutzerkonto angelegt.");await refresh();
+ const session=authEpoch;clearCredentials();const data=await api("create",{first_name:$("first-name").value,last_name:$("last-name").value,roles:roleInput(e.currentTarget),is_admin:$("create-admin").checked});
+ if(session!==authEpoch||!me?.is_admin)return;$("create-form").reset();adminView("overview");disclose(data);status("Benutzerkonto angelegt.");await refresh();
 });});
 $("edit-form").addEventListener("submit",e=>{e.preventDefault();run(e.currentTarget,async()=>{
- const a=selected();if(!a)return;const session=token;clearCredentials();await api("update",{user_id:a.user_id,roles:roleInput(e.currentTarget),is_admin:$("edit-admin").checked,active:$("edit-active").checked});if(session!==token||!me?.is_admin)return;adminView("overview");status("Benutzerkonto gespeichert.");await refresh();
+ const a=selected();if(!a)return;const session=authEpoch;clearCredentials();await api("update",{user_id:a.user_id,roles:roleInput(e.currentTarget),is_admin:$("edit-admin").checked,active:$("edit-active").checked});if(session!==authEpoch||!me?.is_admin)return;adminView("overview");status("Benutzerkonto gespeichert.");await refresh();
 });});
-$("reset-password").addEventListener("click",()=>{const a=selected();if(!a||!confirm("Passwort für "+a.username+" zurücksetzen?"))return;run($("edit-form"),async()=>{const session=token;clearCredentials();const data=await api("reset",{user_id:a.user_id});if(session!==token||!me?.is_admin)return;disclose(data);status("Passwort zurückgesetzt.");await refresh();});});
+$("reset-password").addEventListener("click",()=>{const a=selected();if(!a||!confirm("Passwort für "+a.username+" zurücksetzen?"))return;run($("edit-form"),async()=>{const session=authEpoch;clearCredentials();const data=await api("reset",{user_id:a.user_id});if(session!==authEpoch||!me?.is_admin)return;disclose(data);status("Passwort zurückgesetzt.");await refresh();});});
 
 // Theme preference is local to this device; no account or database data is stored.
 const preferredTheme=()=>{try{return localStorage.getItem("rfe-portal-theme")}catch{return null}};
 function applyTheme(mode){const dark=mode==="dark";document.documentElement.dataset.rfeTheme=dark?"dark":"light";$("theme-toggle").setAttribute("aria-pressed",String(dark));$("theme-label").textContent=dark?"Hellmodus":"Dunkelmodus";$("theme-toggle").setAttribute("aria-label",dark?"Hellmodus aktivieren":"Dunkelmodus aktivieren");}
 applyTheme(preferredTheme()||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"));
 $("theme-toggle").addEventListener("click",()=>{const mode=document.documentElement.dataset.rfeTheme==="dark"?"light":"dark";applyTheme(mode);try{localStorage.setItem("rfe-portal-theme",mode)}catch{}});
+
+
+// Restore only sessions explicitly remembered on a trusted device.
+document.addEventListener("DOMContentLoaded",async()=>{const saved=stored();if(!saved)return;if(typeof saved.id!=="string"||typeof saved.refresh!=="string"||!Number.isFinite(saved.until)||saved.until<=Date.now()||saved.until>Date.now()+SESSION_LIMIT){clearStored();return}
+ const submit=$("login").querySelector("button[type=submit]");submit.disabled=true;const stamp=authEpoch;remember=true;sessionId=saved.id;refreshToken=saved.refresh;sessionUntil=saved.until;
+ try{await ensureToken();const result=await api("me");if(stamp!==authEpoch)return;me=result.account;if(me.must_change_password){clearStored(sessionId);remember=false}showProfile();window.rfePlanner?.start(me);if(me.is_admin&&!me.must_change_password)await refresh();status("Angemeldet geblieben.")}
+ catch(e){if(stamp===authEpoch)reset();status("Bitte melde dich erneut an.",true)}finally{submit.disabled=false}
+});

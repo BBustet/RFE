@@ -445,3 +445,22 @@ html[data-rfe-theme="dark"] .portal-page .directory-account-status.account-inact
 .portal-page .push-actions .action{width:auto;margin:0}
 .portal-page .push-settings .push-actions{margin:12px 0}
 @media(max-width:520px){.portal-page .push-settings .push-actions button{width:100%}.portal-page #notifications .module-heading>.push-actions{width:100%}}
+
+
+/* Calendar subscription and attendance use the existing responsive portal components. */
+.calendar-subscribe{margin:0 0 1rem}
+.calendar-subscribe-body{display:grid;gap:.75rem;padding:1rem 0 0}
+.calendar-subscribe-body p{margin:0}
+.calendar-subscribe-body .push-actions{flex-wrap:wrap}
+.calendar-help{padding-top:.75rem}
+.calendar-help p{margin:.65rem 0}
+#calendar-link-panel{min-width:0;overflow-wrap:anywhere}
+#calendar-link{width:100%;min-width:0;box-sizing:border-box;font-size:.875rem}
+#attendance-shortcut{margin-bottom:1rem}
+#attendance-filter,#attendance .account-panel{margin-bottom:1rem}
+.attendance-row{display:flex;align-items:center;justify-content:space-between;gap:.7rem;flex-wrap:wrap;padding:.8rem 0;border-bottom:1px solid var(--portal-border,#a5b4c5)}
+.attendance-row strong{min-width:0;overflow-wrap:anywhere;flex:1}
+.attendance-row select{max-width:100%;width:10rem;margin:0}
+.attendance-row p{margin:0;flex-basis:100%}
+.remember-session{margin:.75rem 0}
+@media(max-width:480px){.calendar-subscribe-body .push-actions button{width:100%}.attendance-row select{width:100%}}

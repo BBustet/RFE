@@ -4,7 +4,7 @@
  let account=null,registration=null,subscription=null,publicKey="",enabled=false,busy=false,epoch=0;
  const boxes=()=>[...el("push-categories").querySelectorAll('input[name="push-category"]')];
  const categories=()=>boxes().filter(b=>b.checked&&!b.disabled).map(b=>b.value);
- const pushApi=(action,body={})=>request("/functions/v1/rfe-push",{action,...body},token);
+ const pushApi=(action,body={})=>authenticatedRequest("/functions/v1/rfe-push",{action,...body});
  const message=(text,error=false)=>{el("push-status").textContent=text;el("push-status").classList.toggle("error",error)};
  const base64Bytes=s=>Uint8Array.from(atob(s.replace(/-/g,"+").replace(/_/g,"/").padEnd(Math.ceil(s.length/4)*4,"=")),c=>c.charCodeAt(0));
  function render(){
@@ -70,3 +70,4 @@
   if(!sub)return;try{await pushApi("disable",{endpoint:sub.endpoint})}finally{await sub.unsubscribe().catch(()=>{})}
  }};
 })();
+
