@@ -345,3 +345,27 @@ html[data-rfe-theme="dark"] .portal-page .kind-veranstaltung{background:#423253;
 .status-dismiss:hover{background:#0000000c}
 html[data-rfe-theme="dark"] .portal-page .status-notice.error{background:#522d30;color:#ffd2cd}
 html[data-rfe-theme="dark"] .portal-page .status-dismiss:hover{background:#ffffff14}
+
+/* Compact inbox; separate reader and composer. */
+.portal-page .announcement-list{display:flex;flex-direction:column;gap:8px}
+.portal-page .ann-filters{margin:0 0 15px}
+.portal-page .ann-filters button{padding:9px 5px;font-size:14px}
+.portal-page .inbox-row{appearance:none;display:flex;flex-direction:row;align-items:flex-start;gap:12px;width:100%;text-align:left;color:var(--ink);font:inherit;cursor:pointer;padding:14px 16px;border:1px solid var(--line);border-radius:11px;background:var(--surface);min-height:84px}
+.portal-page .inbox-row:hover{background:var(--surface-accent)}
+.portal-page .inbox-row.ann-unread{border-left:4px solid var(--blue);background:var(--surface)}
+.inbox-marker{color:var(--muted);font-size:12px;line-height:24px;flex:none}.ann-unread .inbox-marker{color:var(--blue)}
+.inbox-content{display:flex;flex-direction:column;gap:5px;flex:1;min-width:0}
+.inbox-title{color:var(--navy);font-size:17px;font-weight:650;overflow-wrap:anywhere}.ann-unread .inbox-title{font-weight:780}
+.inbox-meta{color:var(--muted);font-size:12px;overflow-wrap:anywhere}.inbox-preview{color:var(--muted);font-size:14px;line-height:1.45;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.inbox-chevron{font-size:25px;line-height:1.25;color:var(--muted);flex:none;align-self:center}
+.portal-page .inbox-warning{background:#fff0d6;color:#785300}.portal-page .inbox-unread{background:#e5edf8;color:#25548a}
+#ann-planned .list-count{font-size:12px;border-radius:20px;background:var(--surface-accent);padding:3px 8px;margin-left:8px}
+.portal-page #ann-detail{margin:0;padding:clamp(16px,3vw,26px)}
+.portal-page #ann-detail>.module-heading{flex-direction:column;align-items:flex-start;gap:16px}
+.portal-page #ann-detail>.module-heading h3{font-size:clamp(22px,3vw,28px);line-height:1.2}
+.portal-page #ann-detail .announcement-body{font-size:16px;line-height:1.65}
+.portal-page #ann-detail .receipt-names{margin-top:8px}
+.portal-page #ann-form .event-form-section.roles{padding:12px 16px}
+html[data-rfe-theme="dark"] .portal-page .inbox-warning{background:#493b23;color:#ffe1a0}
+html[data-rfe-theme="dark"] .portal-page .inbox-unread{background:#263d56;color:#c4def5}
+@media(max-width:600px){.portal-page .inbox-row{padding:12px;gap:8px}.inbox-title{font-size:16px}.portal-page .ann-filters button{font-size:12px}.inbox-chevron{font-size:21px}}

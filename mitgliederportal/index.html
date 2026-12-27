@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="de">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><title>Mitgliederportal – Rhythmik-Fanfaren Eller</title><link rel="icon" href="../assets/logo.webp"><link rel="stylesheet" href="../assets/style.css"><link rel="stylesheet" href="../assets/portal.css?v=10"><script defer src="portal.js?v=4"></script><script defer src="events.js?v=6"></script><script defer src="announcements.js?v=2"></script><script defer src="members.js?v=3"></script></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><title>Mitgliederportal – Rhythmik-Fanfaren Eller</title><link rel="icon" href="../assets/logo.webp"><link rel="stylesheet" href="../assets/style.css"><link rel="stylesheet" href="../assets/portal.css?v=11"><script defer src="portal.js?v=4"></script><script defer src="events.js?v=7"></script><script defer src="announcements.js?v=3"></script><script defer src="members.js?v=3"></script></head>
 <body class="portal-page"><header class="site-header"><div class="shell brand"><span class="logo" role="img" aria-label="Vereinswappen"></span><div><div class="brand-name">Rhythmik-Fanfaren Eller</div><div class="brand-location">Düsseldorf-Eller · 1957</div></div><button id="theme-toggle" class="theme-toggle secondary-button" type="button" aria-pressed="false"><svg class="portal-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 15.5A9 9 0 0 1 8.5 4 9 9 0 1 0 20 15.5z"/></svg><span id="theme-label">Dunkelmodus</span></button></div></header>
 <main id="portal-shell" class="shell signin-main"><a class="back-link" href="../index.html">← Zur Startseite</a>
 <section class="signin-card" aria-labelledby="portal-title">
@@ -43,19 +43,19 @@
 </section>
 <section id="announcements" class="module-view" hidden aria-labelledby="ann-title">
 <div class="module-heading"><h2 id="ann-title">Mitteilungen</h2><button type="button" class="action compact-action" id="ann-new" hidden>+ Mitteilung erstellen</button></div>
+<div id="ann-inbox"><div class="view-switch ann-filters" aria-label="Mitteilungen filtern"><button type="button" data-ann-filter="all" aria-pressed="true">Alle</button><button type="button" data-ann-filter="unread" aria-pressed="false">Ungelesen</button><button type="button" data-ann-filter="pinned" aria-pressed="false">Angeheftet</button></div><div id="ann-list" class="announcement-list" aria-live="polite"></div><details id="ann-planned" class="event-archive" hidden><summary>Geplante Mitteilungen <span id="ann-planned-count" class="list-count"></span></summary><div id="ann-planned-list" class="announcement-list"></div></details></div>
 <section id="ann-editor" class="account-panel" hidden><div class="module-heading"><h3 id="ann-editor-title">Mitteilung erstellen</h3><button type="button" class="secondary-button" id="ann-cancel">Abbrechen</button></div>
-<form id="ann-form">
+<form id="ann-form"><fieldset class="event-form-section"><legend>Inhalt</legend>
 <label for="ann-subject">Titel *</label><input id="ann-subject" maxlength="150" required>
 <label for="ann-body">Mitteilung *</label><textarea id="ann-body" rows="7" maxlength="6000" required></textarea>
-<fieldset class="roles"><legend>Empfänger *</legend><label><input type="checkbox" id="ann-all" checked> Alle Portalbenutzer</label>
+</fieldset><fieldset class="event-form-section roles"><legend>Empfänger *</legend><label><input type="checkbox" id="ann-all" checked> Alle Portalbenutzer</label>
 <div id="ann-audience" hidden><div class="ann-group-list"><strong>Benutzergruppen</strong><label><input type="checkbox" name="ann-groups" value="vorstand"> Vorstand</label><label><input type="checkbox" name="ann-groups" value="aktiv"> Aktive Mitglieder</label><label><input type="checkbox" name="ann-groups" value="unterstuetzer"> Unterstützer</label></div>
 <label for="ann-person-search">Einzelne Benutzer suchen</label><input id="ann-person-search" type="search" placeholder="Name"><div id="ann-people" class="ann-people"></div></div></fieldset>
-<label for="ann-publish">Veröffentlichen am (freiwillig)</label><input type="datetime-local" id="ann-publish"><p class="event-small">Ohne Zeitpunkt wird die Mitteilung sofort veröffentlicht. Ortszeit Düsseldorf.</p>
-<fieldset class="roles"><legend>Optionen</legend><label><input type="checkbox" id="ann-pinned"> Oben anheften</label><label><input type="checkbox" id="ann-receipt"> Lesebestätigung anfordern</label><label><input type="checkbox" id="ann-comments"> Kommentare erlauben</label></fieldset>
-<label for="ann-files">Dateianhänge (optional)</label><input type="file" id="ann-files" multiple accept=".jpg,.jpeg,.png,.gif,.webp,.pdf,.docx,.xlsx,.txt"><p class="event-small">Bis zu fünf Dateien je Mitteilung, jeweils maximal 5 MB.</p>
-<button type="submit" class="action">Mitteilung speichern</button><button type="button" class="secondary-button danger-button" id="ann-delete" hidden>Mitteilung löschen</button>
+<fieldset class="event-form-section"><legend>Veröffentlichung</legend><label for="ann-publish">Veröffentlichen am (freiwillig)</label><input type="datetime-local" id="ann-publish"><p class="event-small">Ohne Zeitpunkt wird die Mitteilung sofort veröffentlicht. Ortszeit Düsseldorf.</p>
+</fieldset><fieldset class="event-form-section roles"><legend>Optionen</legend><label><input type="checkbox" id="ann-pinned"> Oben anheften</label><label><input type="checkbox" id="ann-receipt"> Lesebestätigung anfordern</label><label><input type="checkbox" id="ann-comments"> Kommentare erlauben</label></fieldset>
+<fieldset class="event-form-section"><legend>Dateianhänge</legend><label for="ann-files">Dateianhänge (optional)</label><input type="file" id="ann-files" multiple accept=".jpg,.jpeg,.png,.gif,.webp,.pdf,.docx,.xlsx,.txt"><p class="event-small">Bis zu fünf Dateien je Mitteilung, jeweils maximal 5 MB.</p>
+</fieldset><button type="submit" class="action">Mitteilung speichern</button><button type="button" class="secondary-button danger-button" id="ann-delete" hidden>Mitteilung löschen</button>
 </form></section>
-<div id="ann-list" class="announcement-list" aria-live="polite"></div>
 <section id="ann-detail" class="account-panel announcement-detail" hidden></section>
 </section>
 <section id="members" class="module-view" hidden aria-labelledby="members-title">

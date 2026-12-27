@@ -20,7 +20,7 @@
   el("member").hidden=view!=="dashboard";
   for(const b of el("portal-nav").querySelectorAll("[data-view]")){if(b.dataset.view===view||(b.dataset.view==="more"&&["admin","password-area"].includes(view)))b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")}
   if(view==="events"){renderEvents();load().catch(showError)}else if(!el("event-editor").hidden)closeEditor();
-  if(view==="announcements")window.rfeAnnouncements?.open();
+  if(view==="announcements")window.rfeAnnouncements?.open();else window.rfeAnnouncements?.leave();
   if(view==="members")window.rfeMembers?.open(ownProfile);else window.rfeMembers?.close();
   window.scrollTo({top:0,behavior:"instant"});
  }
