@@ -76,7 +76,7 @@ Deno.serve(async req=>{
   if(Number(req.headers.get("content-length")||0)>7100000)fail(413,"Anfrage zu groß.");
   const raw=await req.text();if(raw.length>7100000)fail(413,"Anfrage zu groß.");
   const input=JSON.parse(raw);
-  if(raw.length>15000&&input.action!=="announcements.upload")fail(413,"Anfrage zu groß.");
+  if(raw.length>15000&&input.action!=="announcements.upload"&&input.action!=="inventory.report")fail(413,"Anfrage zu groß.");
   if(input.action==="me")return reply({account:me});
   if(input.action==="changePassword"){
    if(typeof input.current!=="string"||typeof input.password!=="string"||input.password.length<8||new TextEncoder().encode(input.password).length>72||input.current===input.password)fail(400,"Das neue Passwort muss mindestens 8 Zeichen lang sein und sich vom alten unterscheiden.");
@@ -87,6 +87,11 @@ Deno.serve(async req=>{
    return reply({ok:true});
   }
   if(me.must_change_password)fail(403,"Ändere zuerst dein Passwort.");
+  if(typeof input.action==="string"&&input.action.startsWith("inventory.")){
+   if(input.action==="inventory.report"&&raw.length>1410000)fail(413,"Foto zu groß.");
+   const result=await call("/rest/v1/rpc/rfe_inventory_api","POST",{p_actor:user.id,p_action:input.action.slice(10),p_input:input});
+   if(result?.error)fail(Number(result.status)||400,String(result.error));return reply(result);
+  }
   if(typeof input.action==="string"&&input.action.startsWith("members.")){
    const result=await call("/rest/v1/rpc/rfe_members_api","POST",{p_actor:user.id,p_action:input.action.slice(8),p_input:input});
    if(result?.error)fail(Number(result.status)||400,String(result.error));return reply(result);
