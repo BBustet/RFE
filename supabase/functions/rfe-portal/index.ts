@@ -19,7 +19,14 @@ function shortName(val:unknown){if(typeof val!=="string"||!val.trim()||val.trim(
 function slug(val:string){const s=val.split(/[\s-]+/)[0].toLowerCase().replace(/ä/g,"ae").replace(/ö/g,"oe").replace(/ü/g,"ue").replace(/ß/g,"ss").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]/g,"");if(!s||s.length>48)fail(400,"Aus dem Namen konnte kein Benutzername erstellt werden.");return s}
 const validRoles=["vorstand","aktiv","unterstuetzer"];
 function roles(value:unknown){if(!Array.isArray(value)||value.some(x=>!validRoles.includes(x)))fail(400,"Ungültige Rolle.");return [...new Set(value as string[])]}
-function temporary(){return "Rfe!"+Array.from(crypto.getRandomValues(new Uint8Array(20)),x=>x.toString(16).padStart(2,"0")).join("")}
+function temporary(){
+ const alphabet="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!_";
+ // 64 characters: each random byte supplies six unbiased bits.
+ let value:string;
+ do{value=Array.from(crypto.getRandomValues(new Uint8Array(8)),x=>alphabet[x&63]).join("");}
+ while(!/[A-Z]/.test(value)||!/[a-z]/.test(value)||!/[0-9]/.test(value)||!/[!_]/.test(value));
+ return value;
+}
 async function account(id:string){const result=await call(table+filter(id)+"&select="+fields);return result?.[0]}
 async function patch(id:string,body:unknown){return await call(table+filter(id),"PATCH",body)}
 const bucket="rfe-announcements";
@@ -72,7 +79,7 @@ Deno.serve(async req=>{
   if(raw.length>15000&&input.action!=="announcements.upload")fail(413,"Anfrage zu groß.");
   if(input.action==="me")return reply({account:me});
   if(input.action==="changePassword"){
-   if(typeof input.current!=="string"||typeof input.password!=="string"||input.password.length<12||new TextEncoder().encode(input.password).length>72||input.current===input.password)fail(400,"Das neue Passwort muss mindestens 12 Zeichen lang sein und sich vom alten unterscheiden.");
+   if(typeof input.current!=="string"||typeof input.password!=="string"||input.password.length<8||new TextEncoder().encode(input.password).length>72||input.current===input.password)fail(400,"Das neue Passwort muss mindestens 8 Zeichen lang sein und sich vom alten unterscheiden.");
    const verified=await call("/auth/v1/token?grant_type=password","POST",{email:me.username+"@rfe.invalid",password:input.current},ANON,ANON).catch(()=>fail(400,"Das aktuelle Passwort ist falsch."));
    if(verified?.user?.id!==user.id)fail(400,"Das aktuelle Passwort ist falsch.");
    await call("/auth/v1/admin/users/"+user.id,"PUT",{password:input.password});
