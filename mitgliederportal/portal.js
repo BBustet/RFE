@@ -15,12 +15,12 @@ async function request(path,body,access="",method="POST"){
 }
 async function api(action,body={}){return request("/functions/v1/rfe-portal",{action,...body},token)}
 async function run(form,fn){const buttons=[...form.querySelectorAll("button")];buttons.forEach(b=>b.disabled=true);status();try{await fn()}catch(e){if(e.code===401&&token){reset();status("Die Sitzung ist abgelaufen. Bitte erneut anmelden.",true)}else status(e.message||"Ein unerwarteter Fehler ist aufgetreten.",true)}finally{buttons.forEach(b=>b.disabled=false);if(me?.is_admin&&accounts.length)renderEdit()}}
-function reset(){window.rfePlanner?.stop();token="";me=null;accounts=[];clearCredentials();["member","admin","password-area","logout"].forEach(x=>setHidden(x,true));setHidden("login",false);$("login").reset();$("password-form").reset();$("account-list").replaceChildren();$("account-select").replaceChildren();$("create-form").reset();$("edit-form").reset();$("portal-shell").classList.remove("wide");}
+function reset(){window.rfePlanner?.stop();token="";me=null;accounts=[];clearCredentials();["member","admin","password-area","logout","more"].forEach(x=>setHidden(x,true));setHidden("login",false);$("login").reset();$("password-form").reset();$("account-list").replaceChildren();$("account-select").replaceChildren();$("create-form").reset();$("edit-form").reset();$("portal-shell").classList.remove("wide");}
 function roleInput(form){return [...form.querySelectorAll('input[name="roles"]:checked')].map(e=>e.value)}
 function showProfile(){
  setHidden("login",true);setHidden("logout",false);setHidden("password-area",false);setHidden("member",me.must_change_password);setHidden("admin",!me.is_admin||me.must_change_password);
  $("portal-title").textContent=me.must_change_password?"Passwort festlegen":"Mitgliederportal";
- $("welcome").textContent=me.first_name+" "+me.last_name;
+ $("welcome").textContent="Hallo "+me.first_name+"!";
  $("my-roles").textContent=[...(me.is_admin?["Administrator"]:[]),...me.roles.map(r=>roleLabels[r])].join(" · ")||"Mitglied";
  $("password-title").textContent=me.must_change_password?"Vorläufiges Passwort ändern":"Passwort ändern";
  $("owner-admin-create").hidden=!me.is_owner;
@@ -69,3 +69,9 @@ $("edit-form").addEventListener("submit",e=>{e.preventDefault();run(e.currentTar
  const a=selected();if(!a)return;clearCredentials();await api("update",{user_id:a.user_id,roles:roleInput(e.currentTarget),is_admin:$("edit-admin").checked,active:$("edit-active").checked});status("Benutzerkonto gespeichert.");await refresh();
 });});
 $("reset-password").addEventListener("click",()=>{const a=selected();if(!a||!confirm("Passwort für "+a.username+" zurücksetzen?"))return;run($("edit-form"),async()=>{clearCredentials();const data=await api("reset",{user_id:a.user_id});disclose(data);status("Passwort zurückgesetzt.");await refresh();});});
+
+// Theme preference is local to this device; no account or database data is stored.
+const preferredTheme=()=>{try{return localStorage.getItem("rfe-portal-theme")}catch{return null}};
+function applyTheme(mode){const dark=mode==="dark";document.documentElement.dataset.rfeTheme=dark?"dark":"light";$("theme-toggle").setAttribute("aria-pressed",String(dark));$("theme-label").textContent=dark?"Hellmodus":"Dunkelmodus";$("theme-toggle").setAttribute("aria-label",dark?"Hellmodus aktivieren":"Dunkelmodus aktivieren");}
+applyTheme(preferredTheme()||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"));
+$("theme-toggle").addEventListener("click",()=>{const mode=document.documentElement.dataset.rfeTheme==="dark"?"light":"dark";applyTheme(mode);try{localStorage.setItem("rfe-portal-theme",mode)}catch{}});

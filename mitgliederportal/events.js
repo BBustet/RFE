@@ -3,7 +3,7 @@
  const el=id=>document.getElementById(id);
  const kindLabels={probe:"Probe",auftritt:"Auftritt",veranstaltung:"Veranstaltung",sonstiges:"Sonstiges"};
  const groupLabels={vorstand:"Vorstand",aktiv:"Aktive Mitglieder",unterstuetzer:"Unterstützer"};
- const views=["dashboard","events","announcements","members","admin","password-area"];
+ const views=["dashboard","events","announcements","members","admin","password-area","more"];
  let data={events:[],notices:[],overdue:[],can_manage:false},account=null,editId=null,calendarMode=false,month=null,selectedDay=null,epoch=0;const openParticipation=new Set();
  function node(tag,text,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n}
  function button(text,handler,cls="secondary-button"){const n=node("button",text,cls);n.type="button";n.addEventListener("click",handler);return n}
@@ -12,22 +12,24 @@
  function dateLabel(iso){return new Intl.DateTimeFormat("de-DE",{weekday:"long",day:"numeric",month:"long",year:"numeric"}).format(new Date(iso+"T12:00:00"))}
  const time=t=>t?t.slice(0,5):"";
  function when(e){const end=time(e.ends);return dateLabel(e.event_date)+", "+time(e.starts)+(end?"–"+end:"")+" Uhr"+(end&&end<time(e.starts)?" (bis Folgetag)":"")}
- function setView(view){
+ function setView(view,ownProfile=false){
   if(!account||account.must_change_password)return;
   if(view==="admin"&&!account.is_admin)return;
+  if(!views.includes(view))return;
   for(const name of views)el(name).hidden=name!==view;
   el("member").hidden=view!=="dashboard";
-  for(const b of el("portal-nav").querySelectorAll("[data-view]")){if(b.dataset.view===view)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")}
+  for(const b of el("portal-nav").querySelectorAll("[data-view]")){if(b.dataset.view===view||(b.dataset.view==="more"&&["admin","password-area"].includes(view)))b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")}
   if(view==="events"){renderEvents();load().catch(showError)}
   if(view==="announcements")window.rfeAnnouncements?.open();
-  if(view==="members")window.rfeMembers?.open();else window.rfeMembers?.close();
+  if(view==="members")window.rfeMembers?.open(ownProfile);else window.rfeMembers?.close();
+  window.scrollTo({top:0,behavior:"instant"});
  }
  function showError(e){if(!account)return;if(e.code===401){reset();status("Die Sitzung ist abgelaufen. Bitte erneut anmelden.",true)}else status(e.message||"Termine konnten nicht geladen werden.",true)}
  async function load(){const stamp=epoch;const response=await api("events.list");if(stamp!==epoch||!account)return;data={events:response.events||[],notices:response.notices||[],overdue:response.overdue||[],can_manage:!!response.can_manage};renderAll()}
  function renderAll(){el("event-new").hidden=!data.can_manage;renderDashboard();renderEvents()}
  function renderDashboard(){
   const target=el("next-event");target.replaceChildren();const e=data.events.find(x=>x.event_date+"T"+time(x.starts)>=localNow());
-  if(e){target.append(node("strong",e.title,"next-event-title"),node("p",when(e),"event-small"));if(e.venue)target.append(node("p",e.venue,"event-small"))}
+  if(e){target.append(node("strong",e.title,"next-event-title"),node("p",when(e),"event-small"));if(e.venue)target.append(node("p",e.venue,"event-small"));if(e.eligible){const label=responseLabel(e.my_answer,e.maybe_overdue);target.append(node("span",e.my_answer?"Rückmeldung: "+label:"Rückmeldung offen","response-badge badge-"+(e.my_answer||"open")));target.append(button("Rückmeldung ansehen",()=>showParticipation(e)))}}
   else target.append(node("p","Keine bevorstehenden Termine."));
   const notice=el("event-notices");notice.replaceChildren();
   const unread=data.notices.filter(n=>!n.read_at);
@@ -143,6 +145,7 @@
  }
  function closeEditor(){editId=null;el("event-editor").hidden=true;el("event-form").reset()}
  el("portal-nav").addEventListener("click",e=>{const b=e.target.closest("[data-view]");if(b)setView(b.dataset.view)});
+ document.querySelectorAll("[data-shortcut]").forEach(b=>b.addEventListener("click",()=>setView(b.dataset.shortcut==="own-profile"?"members":b.dataset.shortcut,b.dataset.shortcut==="own-profile")));
  el("dashboard-events").addEventListener("click",()=>setView("events"));el("dashboard-refresh").addEventListener("click",()=>load().catch(showError));
  el("event-new").addEventListener("click",()=>openEditor());el("event-cancel").addEventListener("click",closeEditor);
  el("event-kind-filter").addEventListener("change",renderEvents);
@@ -157,7 +160,7 @@
   closeEditor();await load();status("Termin gespeichert.");
  })});
  window.rfePlanner={
-  start(a){account=a;if(a.must_change_password)return;epoch++;const [y,m]=localNow().split("-").map(Number);month=new Date(y,m-1,1);selectedDay=null;calendarMode=false;el("portal-nav").hidden=false;el("nav-admin").hidden=!a.is_admin;el("portal-shell").classList.add("wide");setView("dashboard");load().catch(showError);window.rfeAnnouncements?.start(a);window.rfeMembers?.start(a)},
-  stop(){window.rfeMembers?.stop();window.rfeAnnouncements?.stop();epoch++;account=null;openParticipation.clear();data={events:[],notices:[],overdue:[],can_manage:false};closeEditor();for(const id of ["portal-nav","dashboard","events","announcements","members"])el(id).hidden=true;for(const id of ["next-event","event-results","event-notices","calendar-days"])el(id).replaceChildren()}
+  start(a){account=a;if(a.must_change_password)return;epoch++;const [y,m]=localNow().split("-").map(Number);month=new Date(y,m-1,1);selectedDay=null;calendarMode=false;el("portal-nav").hidden=false;el("nav-admin").hidden=!a.is_admin;el("more-admin").hidden=!a.is_admin;el("portal-shell").classList.add("wide");setView("dashboard");load().catch(showError);window.rfeAnnouncements?.start(a);window.rfeMembers?.start(a)},
+  stop(){window.rfeMembers?.stop();window.rfeAnnouncements?.stop();epoch++;account=null;openParticipation.clear();data={events:[],notices:[],overdue:[],can_manage:false};closeEditor();for(const id of ["portal-nav","dashboard","events","announcements","members","more"])el(id).hidden=true;for(const id of ["next-event","event-results","event-notices","calendar-days"])el(id).replaceChildren()}
  };
 })();

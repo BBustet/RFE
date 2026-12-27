@@ -57,7 +57,7 @@
   for(const [id,key] of [["mem-first","first_name"],["mem-last","last_name"],["mem-phone","phone"],["mem-email","email"],["mem-birth","birth_date"],["mem-address","address"]])payload[key]=el(id).value.trim();
   if(state.can_manage){payload.joined_date=el("mem-entry").value;payload.board_function=el("mem-board").disabled?"":el("mem-board").value.trim()}
   busy=true;const submit=e.currentTarget.querySelector('button[type="submit"]');submit.disabled=true;
-  try{await api("members.save",payload);if(g!==generation||!account)return;if(m.own){account.first_name=payload.first_name;account.last_name=payload.last_name;el("welcome").textContent=names(account)}closeEditor();await load();if(account&&!el("members").hidden)messages("Profil gespeichert.");}
+  try{await api("members.save",payload);if(g!==generation||!account)return;if(m.own){account.first_name=payload.first_name;account.last_name=payload.last_name;el("welcome").textContent="Hallo "+account.first_name+"!"}closeEditor();await load();if(account&&!el("members").hidden)messages("Profil gespeichert.");}
   catch(err){if(g===generation)messages(err.message,true)}finally{busy=false;submit.disabled=false}
  });
  function csv(value){let s=String(value??"");if(/^[\s\u0000-\u001f]*[=+\-@]/.test(s)||/^[\t\r\n]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'}
@@ -71,5 +71,5 @@
    const a=node("a");a.href=url;a.download="RFE-Mitgliederliste.csv";a.click();setTimeout(()=>globalThis.URL.revokeObjectURL(url),1000);
   }catch(e){if(g===generation)messages(e.message,true)}finally{el("members-export").disabled=false}
  });
- window.rfeMembers={start(a){account=a},open(){clear();el("members-search").value="";el("members-role").value="";load()},close(){clear()},stop(){clear();account=null}};
+ window.rfeMembers={start(a){account=a},async open(ownProfile=false){clear();el("members-search").value="";el("members-role").value="";await load();if(ownProfile&&account&&!el("members").hidden){const m=state?.members.find(m=>m.own);if(m)edit(m)}},close(){clear()},stop(){clear();account=null}};
 })();
