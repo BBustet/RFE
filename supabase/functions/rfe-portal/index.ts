@@ -142,6 +142,7 @@ Deno.serve(async req=>{
    fail(400,"Unbekannte Aktion.");
   }
   if(!me.is_admin)fail(403,"Keine Berechtigung.");
+  if(input.action==="usage"){const result=await call("/rest/v1/rpc/rfe_admin_usage","POST",{p_actor:user.id});if(result?.error)fail(Number(result.status)||400,String(result.error));return reply(result);}
   if(input.action==="list")return reply({accounts:await call(table+"?select="+fields+"&order=username.asc")});
   if(input.action==="create"){
    const first=shortName(input.first_name),last=shortName(input.last_name),r=roles(input.roles);

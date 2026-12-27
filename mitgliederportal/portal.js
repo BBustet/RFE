@@ -45,8 +45,10 @@ function showProfile(){
  $("portal-shell").classList.toggle("wide",me.is_admin&&!me.must_change_password);
 }
 function selected(){return accounts.find(a=>a.user_id===accountId)}
+let usageEpoch=0;
 function adminView(view){
- for(const [id,key] of [["admin-overview","overview"],["account-create","create"],["account-edit","edit"]])$(id).hidden=key!==view;
+ if(view!=="usage"){usageEpoch++;$("usage-data").replaceChildren();$("usage-status").textContent="";$("usage-refresh").disabled=false;}
+ for(const [id,key] of [["admin-overview","overview"],["account-create","create"],["account-edit","edit"],["admin-usage","usage"]])$(id).hidden=key!==view;
  if(view==="overview"){accountId=null;$("edit-form").reset();$("edit-name").textContent="";}
 }
 function applyEditPermissions(){
@@ -82,6 +84,34 @@ async function refresh(){
 }
 function leaveAdmin(){clearCredentials();adminView("overview");$("create-form").reset();$("account-search").value="";$("account-status").value="";renderAccounts()}
 $("account-search").addEventListener("input",renderAccounts);$("account-status").addEventListener("change",renderAccounts);
+const usageNumber=new Intl.NumberFormat("de-DE",{maximumFractionDigits:2});
+function usageSize(bytes,unit="MB"){return usageNumber.format(Number(bytes)/(unit==="MiB"?1048576:1000000))+" "+unit}
+function usageElement(tag,content,cls){const node=document.createElement(tag);if(content!==undefined)node.textContent=content;if(cls)node.className=cls;return node}
+function usageCard(title,value,detail,bytes,limit){
+ const card=usageElement("div",undefined,"usage-card");card.append(usageElement("h3",title),usageElement("p",value,"usage-value"));
+ if(Number.isFinite(bytes)&&Number.isFinite(limit)&&limit>0){const pct=bytes/limit*100,bar=usageElement("progress");bar.max=limit;bar.value=Math.min(bytes,limit);bar.setAttribute("aria-label",title+" Auslastung");const level=pct>=90?"critical":pct>=75?"warn":"ok";card.dataset.level=level;card.append(bar,usageElement("p",usageNumber.format(pct)+" % · "+(level==="critical"?"Kritisch":level==="warn"?"Erhöht":"Ausreichend Reserve"),"usage-level"))}
+ card.append(usageElement("p",detail,"event-small"));$("usage-data").append(card);
+}
+function renderUsage(d){
+ $("usage-data").replaceChildren();
+ const db=Number(d.database_bytes),files=Number(d.storage_bytes),reserved=Number(d.attachment_reserved_bytes),missing=Number(d.storage_unknown_objects);
+ usageCard("Datenbank",usageSize(db)+" / 500 MB","Messwert der gesamten Projektdatenbank (inkl. Systemdaten).",db,500000000);
+ usageCard("Dateispeicher",usageSize(files)+" / 1.000 MB",(missing?"Mindestens dieser Wert; "+missing+" Objekte ohne Größenangabe. ":"")+d.storage_objects+" gespeicherte Objekte. Anbietergrenze gilt für die Organisation.",missing?undefined:files,1000000000);
+ usageCard("Mitteilungsanhänge",usageSize(reserved,"MiB")+" / 200 MiB",d.attachment_count+" fertige Anhänge; interne Portalgrenze, einschließlich reservierter Uploads.",reserved,209715200);
+ const backup=d.backup;if(backup&&backup.reported_at){const bytes=Number(backup.artifact_bytes),age=Date.now()-new Date(backup.reported_at).getTime();usageCard("Datensicherungen",usageSize(bytes,"MiB")+" / 425 MiB",backup.artifact_count+" Artefakte im privaten Backup-Repository. Interne Sicherheitsgrenze; GitHub-Kontingent wird auch mit anderen Repositories geteilt. Stand: "+new Date(backup.reported_at).toLocaleString("de-DE")+(age>9*86400000?" · Messwert veraltet.":""),bytes,445644800)}else usageCard("Datensicherungen","Noch kein Messwert","Wird nach einer erfolgreichen Wochensicherung aktualisiert.");
+ usageCard("Benutzerkonten",usageNumber.format(Number(d.registered_accounts)),d.enabled_accounts+" aktivierte Konten. Keine Messung der monatlich aktiven Nutzer.");
+}
+async function loadUsage(){
+ if(!me?.is_admin||me.must_change_password||$("admin-usage").hidden)return;
+ const epoch=++usageEpoch,auth=authEpoch,valid=()=>epoch===usageEpoch&&auth===authEpoch&&me?.is_admin&&!me.must_change_password&&!$("admin-usage").hidden;
+ $("usage-refresh").disabled=true;$("usage-status").textContent="Projektwerte werden abgerufen …";$("usage-data").replaceChildren();
+ try{const d=await api("usage");if(!valid())return;renderUsage(d);$("usage-status").textContent="Stand: "+new Date(d.measured_at).toLocaleString("de-DE")}
+ catch(e){if(!valid())return;if(e.code===401){reset();status("Die Sitzung ist abgelaufen. Bitte erneut anmelden.",true)}else $("usage-status").textContent=e.message||"Messwerte konnten nicht abgerufen werden."}
+ finally{if(valid())$("usage-refresh").disabled=false}
+}
+$("usage-open").addEventListener("click",()=>{clearCredentials();adminView("usage");window.scrollTo({top:0,behavior:"instant"});$("usage-back").focus();loadUsage()});
+$("usage-back").addEventListener("click",()=>{adminView("overview");$("usage-open").focus()});
+$("usage-refresh").addEventListener("click",loadUsage);
 $("account-new").addEventListener("click",()=>{clearCredentials();$("create-form").reset();adminView("create");$("first-name").focus();window.scrollTo({top:0,behavior:"instant"})});
 $("create-cancel").addEventListener("click",()=>{if($("create-form").querySelector('button[type="submit"]').disabled)return;clearCredentials();adminView("overview");$("create-form").reset();$("account-new").focus()});
 $("edit-cancel").addEventListener("click",()=>{if($("edit-form").querySelector('button[type="submit"]').disabled)return;adminView("overview");$("account-new").focus()});
