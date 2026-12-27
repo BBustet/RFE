@@ -7,6 +7,7 @@ const uniformTypes=["Krawatte","Emblem","Schulterstücke","Uniformjacke (alt)","
 const states={good:"Einwandfrei",damaged:"Beschädigt, aber nutzbar",broken:"Nicht nutzbar",repair:"In Reparatur"};
 const stateOptions=(uniform=false)=>Object.entries({...states,damaged:uniform?"Beschädigt, aber tragbar":"Beschädigt, aber spielbar",broken:uniform?"Nicht tragbar":"Defekt / nicht spielbar"});
 const modes={club:"Verein",deposit:"Pfand",purchase:"Gekauft"},payments={unpaid:"Noch nicht bezahlt",partial:"Teilweise bezahlt",paid:"Vollständig bezahlt"};
+const refundLabel=l=>l.mode==="purchase"?(l.refunded?"Rückkauf ausgezahlt":"Rückkaufzahlung offen"):(l.refunded?"Pfand zurückgezahlt":"Pfandrückzahlung offen");
 let account=null,data=null,notices=[],epoch=0,viewEpoch=0,tab="own",busy=false;
 const root=()=>el("inventory-content"),formArea=()=>el("inventory-editor");
 const n=(tag,text,cls)=>{const a=document.createElement(tag);if(text!==undefined)a.textContent=text;if(cls)a.className=cls;return a};
@@ -67,7 +68,7 @@ function renderOwn(box){
  for(const l of loans){const i=inst(l.instrument_id);if(i)box.append(rowCard(i.kind+" · "+i.number,[i.ownership==="club"?"Vereinseigentum":"Privateigentum",condition(i.condition),l.confirmed_at?"Erhalt bestätigt am "+date(l.confirmed_at):"Bestätigung offen"],ownActions("instrument",l)))}
  if(!loans.length)empty(box,"Keine zugewiesenen Instrumente.");
  heading(box,"Meine Uniformteile");const ul=list("uniform_loans").filter(own);
- for(const l of ul){box.append(rowCard(l.kind+" · "+l.size+" × "+l.quantity,[modes[l.mode],condition(l.condition,true),l.payment?payments[l.payment]:"",l.returned_at?(l.refunded?"Pfand zurückgezahlt":"Pfandrückzahlung offen"):l.confirmed_at?"Erhalt bestätigt am "+date(l.confirmed_at):"Bestätigung offen"],l.returned_at?[]:ownActions("uniform",l)))}
+ for(const l of ul){box.append(rowCard(l.kind+" · "+l.size+" × "+l.quantity,[modes[l.mode],condition(l.condition,true),l.payment?payments[l.payment]:"",l.returned_at?refundLabel(l):l.confirmed_at?"Erhalt bestätigt am "+date(l.confirmed_at):"Bestätigung offen"],l.returned_at?[]:ownActions("uniform",l)))}
  if(!ul.length)empty(box,"Keine zugewiesenen Uniformteile.");
  heading(box,"Meine Hemden");const shirts=list("shirts").find(own)||{};const form=n("form",undefined,"inventory-card");
  const blue=field(form,"Blaues Hemd vorhanden","blue",{type:"checkbox"},shirts.blue),white=field(form,"Weißes Hemd vorhanden","white",{type:"checkbox"},shirts.white);
@@ -126,12 +127,12 @@ function batchIssue(){
  },f=>api("inventory.uniformIssue",{user_id:val(f,"user_id"),items:[...f.querySelectorAll(".inventory-batch fieldset")].map(r=>{const g=k=>r.querySelector('[name="'+k+'"]').value;return {id:g("stock"),quantity:Number(g("quantity")),condition:g("condition"),mode:g("mode"),payment:g("payment")}})}));
 }
 function batchReturn(){
- const loans=list("uniform_loans").filter(x=>!x.returned_at&&x.mode!=="purchase");
- if(!loans.length){msg("Keine offenen Vereinsausgaben.",true);return}
- editor("Uniformteile zurücknehmen",f=>{
+ const loans=list("uniform_loans").filter(x=>!x.returned_at);
+ if(!loans.length){msg("Keine offenen Ausgaben oder gekauften Jacken.",true);return}
+ editor("Uniformteile zurücknehmen / Rückkauf",f=>{
  const filter=select(f,"Mitglied","recipient",[["","Alle Mitglieder"],...data.members.map(x=>[x.id,x.name])]);filter.required=false;const rows=n("div",undefined,"inventory-batch");f.append(rows);
- for(const l of loans){const c=n("fieldset",undefined,"inventory-card");c.dataset.user=l.user_id;c.dataset.id=l.id;c.append(n("legend",person(l.user_id)+" · "+l.kind+" · "+l.size));
- const checked=field(c,"Zurücknehmen","selected",{type:"checkbox"},false);
+ for(const l of loans){const c=n("fieldset",undefined,"inventory-card");c.dataset.user=l.user_id;c.dataset.id=l.id;c.append(n("legend",person(l.user_id)+" · "+l.kind+" · "+l.size+" · "+(l.mode==="purchase"?"Rückkauf":modes[l.mode])));
+ const checked=field(c,l.mode==="purchase"?"Zurückkaufen":"Zurücknehmen","selected",{type:"checkbox"},false);
  const qty=field(c,"Stückzahl","quantity",{type:"number",min:1,max:l.quantity,required:true},l.quantity);
  const state=select(c,"Zustand bei Rückgabe","condition",stateOptions(true),l.condition);
  checked.addEventListener("change",()=>{qty.disabled=state.disabled=!checked.checked});qty.disabled=state.disabled=true;rows.append(c)}
@@ -141,17 +142,17 @@ function batchReturn(){
 function assignmentEdit(l){
  editor("Zuweisung bearbeiten",f=>{
  f.append(n("p",person(l.user_id)+" · "+l.kind+" · "+l.size));
- select(f,"Zustand","condition",stateOptions(true),l.condition);
+ if(!l.returned_at)select(f,"Zustand","condition",stateOptions(true),l.condition);else f.append(n("p","Zustand bei Rückgabe: "+condition(l.condition,true),"event-small"));
  if(l.payment)select(f,"Zahlungsstatus","payment",Object.entries(payments),l.payment);
- if(l.returned_at)field(f,"Pfand zurückgezahlt","refunded",{type:"checkbox"},l.refunded);
+ if(l.returned_at)field(f,l.mode==="purchase"?"Rückkauf ausgezahlt":"Pfand zurückgezahlt","refunded",{type:"checkbox"},l.refunded);
  },f=>api("inventory.uniformUpdate",{id:l.id,...inputs(f),refunded:!!f.elements.refunded?.checked}));
 }
 function renderUniforms(box){
  heading(box,"Uniformbestand",[b("+ Bestand",()=>stockForm(),"action"),b("Ausgeben",batchIssue),b("Rückgabe",batchReturn),...(data.can_export?[b("CSV-Export",exportCSV)]:[])]);
  const filter=n("div",undefined,"inventory-filters"),q=field(filter,"Suche","q",{type:"search",placeholder:"Teil oder Größe"}),k=select(filter,"Uniformteil","kind",[["","Alle"],...uniformTypes.map(x=>[x,x])]);box.append(filter);const results=n("div",undefined,"inventory-list");box.append(results);
  const draw=()=>{results.replaceChildren();for(const s of list("stock")){if(k.value&&s.kind!==k.value||![s.kind,s.size,s.number].join(" ").toLowerCase().includes(q.value.toLowerCase()))continue;results.append(rowCard(s.kind+" · "+s.size,[s.number,"Gesamt: "+s.total+" · Ausgegeben: "+s.assigned+" · Verfügbar: "+(s.available_good+s.damaged),"Einwandfrei: "+s.available_good+" · Beschädigt: "+s.damaged+" · Nicht tragbar: "+s.broken+" · Reparatur: "+s.repair,s.notes],[b("Bestand bearbeiten",()=>stockForm(s))]))}if(!results.children.length)empty(results,"Keine passenden Bestandspositionen.")};q.addEventListener("input",draw);k.addEventListener("input",draw);draw();
- heading(box,"Zuweisungen und Pfand");const selectBox=n("div",undefined,"inventory-filters"),member=select(selectBox,"Mitglied","member",[["","Alle Mitglieder"],...data.members.map(x=>[x.id,x.name])]);box.append(selectBox);const assigned=n("div",undefined,"inventory-list");box.append(assigned);
- const drawAssigned=()=>{assigned.replaceChildren();for(const l of list("uniform_loans")){if(member.value&&l.user_id!==member.value)continue;assigned.append(rowCard(person(l.user_id)+" · "+l.kind+" × "+l.quantity,[l.size+" · "+modes[l.mode],condition(l.condition,true),l.payment?payments[l.payment]:"",l.returned_at?(l.refunded?"Pfand zurückgezahlt":"Pfandrückzahlung offen"):l.confirmed_at?"Erhalt bestätigt":"Bestätigung offen"],[b("Bearbeiten",()=>assignmentEdit(l))]))}if(!assigned.children.length)empty(assigned,"Keine Zuweisungen.")};member.addEventListener("change",drawAssigned);drawAssigned();
+ heading(box,"Zuweisungen, Pfand und Rückkauf");const selectBox=n("div",undefined,"inventory-filters"),member=select(selectBox,"Mitglied","member",[["","Alle Mitglieder"],...data.members.map(x=>[x.id,x.name])]);box.append(selectBox);const assigned=n("div",undefined,"inventory-list");box.append(assigned);
+ const drawAssigned=()=>{assigned.replaceChildren();for(const l of list("uniform_loans")){if(member.value&&l.user_id!==member.value)continue;assigned.append(rowCard(person(l.user_id)+" · "+l.kind+" × "+l.quantity,[l.size+" · "+modes[l.mode],condition(l.condition,true),l.payment?payments[l.payment]:"",l.returned_at?refundLabel(l):l.confirmed_at?"Erhalt bestätigt":"Bestätigung offen"],[b("Bearbeiten",()=>assignmentEdit(l))]))}if(!assigned.children.length)empty(assigned,"Keine Zuweisungen.")};member.addEventListener("change",drawAssigned);drawAssigned();
  heading(box,"Hemden");const shirts=n("details");shirts.append(n("summary","Angaben der Mitglieder anzeigen"));for(const x of data.members.filter(x=>x.active)){const s=list("shirts").find(y=>y.user_id===x.id);shirts.append(n("p",x.name+" · Blau: "+(s?.blue?"Ja":"Nein / keine Angabe")+" · Weiß: "+(s?.white?"Ja":"Nein / keine Angabe"),"event-small"))}box.append(shirts);
 }
 async function smallPhoto(file){
@@ -175,7 +176,7 @@ function renderReports(box){
 }
 function csvCell(value){let s=String(value??"");if(/^[=+\-@\t\r\n]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'}
 async function exportCSV(){
- const st=epoch;try{const d=await api("inventory.export");if(st!==epoch||!account)return;const rows=[["Bereich","Inventarnummer","Teil","Größe","Eigentum / Ausgabeart","Zustand","Gesamt / Anzahl","Mitglied","Zahlung","Bestätigt","Ausgabe","Rückgabe","Pfand zurückgezahlt","Bemerkungen","Hersteller","Modell","Seriennummer","Anschaffung","Anschaffungspreis"]];
+ const st=epoch;try{const d=await api("inventory.export");if(st!==epoch||!account)return;const rows=[["Bereich","Inventarnummer","Teil","Größe","Eigentum / Ausgabeart","Zustand","Gesamt / Anzahl","Mitglied","Zahlung","Bestätigt","Ausgabe","Rückgabe","Pfand / Rückkauf ausgezahlt","Bemerkungen","Hersteller","Modell","Seriennummer","Anschaffung","Anschaffungspreis"]];
  const names=id=>d.members.find(x=>x.id===id)?.name||"";
  for(const i of d.instruments){const loans=d.instrument_loans.filter(l=>l.instrument_id===i.id);for(const l of loans.length?loans:[{}])rows.push(["Instrument",i.number,i.kind,"",i.ownership,condition(i.condition),1,names(l.user_id),"",l.confirmed_at,l.issued_at,l.returned_at,"",i.notes,i.maker,i.model,i.serial,i.acquired,i.price])}
  for(const s of d.stock)rows.push(["Uniformbestand",s.number,s.kind,s.size,"club","Verfügbar gut: "+s.available_good+"; beschädigt: "+s.damaged+"; defekt: "+s.broken+"; Reparatur: "+s.repair,s.total,"","","","","","",s.notes]);
