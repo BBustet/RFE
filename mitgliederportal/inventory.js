@@ -8,7 +8,7 @@ const states={good:"Einwandfrei",damaged:"Beschädigt, aber nutzbar",broken:"Nic
 const stateOptions=(uniform=false)=>Object.entries({...states,damaged:uniform?"Beschädigt, aber tragbar":"Beschädigt, aber spielbar",broken:uniform?"Nicht tragbar":"Defekt / nicht spielbar"});
 const modes={club:"Verein",deposit:"Pfand",purchase:"Gekauft"},payments={unpaid:"Noch nicht bezahlt",partial:"Teilweise bezahlt",paid:"Vollständig bezahlt"};
 const refundLabel=l=>l.mode==="purchase"?(l.refunded?"Rückkauf ausgezahlt":"Rückkaufzahlung offen"):(l.refunded?"Pfand zurückgezahlt":"Pfandrückzahlung offen");
-let account=null,data=null,notices=[],epoch=0,viewEpoch=0,tab="own",busy=false;
+let account=null,data=null,notices=[],epoch=0,viewEpoch=0,tab="own",busy=false;const historyOpen={own:false,manage:false};
 const root=()=>el("inventory-content"),formArea=()=>el("inventory-editor");
 const n=(tag,text,cls)=>{const a=document.createElement(tag);if(text!==undefined)a.textContent=text;if(cls)a.className=cls;return a};
 const b=(text,fn,cls="secondary-button")=>{const a=n("button",text,cls);a.type="button";a.addEventListener("click",fn);return a};
@@ -63,13 +63,31 @@ function render(){
 }
 function reportButton(k,l){return b("Schaden melden",()=>reportForm(k,l))}
 function ownActions(k,l){return [...(!l.confirmed_at?[b("Erhalt bestätigen",()=>action("confirm",{kind:k,id:l.id},"Erhalt bestätigt."),"action")]:[]),reportButton(k,l)]}
+function uniformCard(l,manager){
+ const title=(manager?person(l.user_id)+" · ":"")+l.kind+" · "+l.size+" × "+l.quantity;
+ const lines=[modes[l.mode],condition(l.condition,true),l.payment?payments[l.payment]:"",l.returned_at?"Zurückgegeben am "+date(l.returned_at):l.confirmed_at?"Erhalt bestätigt am "+date(l.confirmed_at):"Bestätigung offen"];
+ if(l.returned_at)lines.push(refundLabel(l));
+ return rowCard(title,lines,manager?[b(l.returned_at?"Zahlungsstatus bearbeiten":"Bearbeiten",()=>assignmentEdit(l))]:l.returned_at?[]:ownActions("uniform",l));
+}
+function uniformHistory(box,manager){
+ const key=manager?"manage":"own",id=manager?"inventory-uniform-history":"inventory-own-uniform-history";
+ const section=n("details",undefined,"inventory-card");section.id=id;section.open=historyOpen[key];
+ const summary=n("summary"),entries=n("div",undefined,"inventory-list");section.append(summary,entries);section.addEventListener("toggle",()=>{historyOpen[key]=section.open});box.append(section);
+ return loans=>{
+   const returned=loans.filter(l=>l.returned_at).sort((a,b)=>Date.parse(b.returned_at)-Date.parse(a.returned_at));
+   const pending=returned.filter(l=>!l.refunded).length;
+   summary.textContent="Rückgabehistorie ("+returned.length+")"+(pending?" · "+pending+(pending===1?" Rückzahlung offen":" Rückzahlungen offen"):"");
+   entries.replaceChildren();for(const l of returned)entries.append(uniformCard(l,manager));if(!returned.length)empty(entries,"Keine zurückgegebenen Pfand- oder Kaufjacken.");
+ };
+}
 function renderOwn(box){
  heading(box,"Meine Instrumente");const loans=list("instrument_loans").filter(x=>own(x)&&!x.returned_at);
  for(const l of loans){const i=inst(l.instrument_id);if(i)box.append(rowCard(i.kind+" · "+i.number,[i.ownership==="club"?"Vereinseigentum":"Privateigentum",condition(i.condition),l.confirmed_at?"Erhalt bestätigt am "+date(l.confirmed_at):"Bestätigung offen"],ownActions("instrument",l)))}
  if(!loans.length)empty(box,"Keine zugewiesenen Instrumente.");
- heading(box,"Meine Uniformteile");const ul=list("uniform_loans").filter(own);
- for(const l of ul){box.append(rowCard(l.kind+" · "+l.size+" × "+l.quantity,[modes[l.mode],condition(l.condition,true),l.payment?payments[l.payment]:"",l.returned_at?refundLabel(l):l.confirmed_at?"Erhalt bestätigt am "+date(l.confirmed_at):"Bestätigung offen"],l.returned_at?[]:ownActions("uniform",l)))}
- if(!ul.length)empty(box,"Keine zugewiesenen Uniformteile.");
+ heading(box,"Meine aktuellen Uniformteile");const ul=list("uniform_loans").filter(own),current=ul.filter(l=>!l.returned_at);
+ const assigned=n("div",undefined,"inventory-list");assigned.id="inventory-own-uniform-current";box.append(assigned);
+ for(const l of current)assigned.append(uniformCard(l,false));if(!current.length)empty(assigned,"Keine aktuell zugewiesenen Uniformteile.");
+ uniformHistory(box,false)(ul);
  heading(box,"Meine Hemden");const shirts=list("shirts").find(own)||{};const form=n("form",undefined,"inventory-card");
  const blue=field(form,"Blaues Hemd vorhanden","blue",{type:"checkbox"},shirts.blue),white=field(form,"Weißes Hemd vorhanden","white",{type:"checkbox"},shirts.white);
  form.append(b("Hemden speichern",()=>action("shirts",{blue:blue.checked,white:white.checked})));box.append(form);
@@ -151,8 +169,9 @@ function renderUniforms(box){
  heading(box,"Uniformbestand",[b("+ Bestand",()=>stockForm(),"action"),b("Ausgeben",batchIssue),b("Rückgabe",batchReturn),...(data.can_export?[b("CSV-Export",exportCSV)]:[])]);
  const filter=n("div",undefined,"inventory-filters"),q=field(filter,"Suche","q",{type:"search",placeholder:"Teil oder Größe"}),k=select(filter,"Uniformteil","kind",[["","Alle"],...uniformTypes.map(x=>[x,x])]);box.append(filter);const results=n("div",undefined,"inventory-list");box.append(results);
  const draw=()=>{results.replaceChildren();for(const s of list("stock")){if(k.value&&s.kind!==k.value||![s.kind,s.size,s.number].join(" ").toLowerCase().includes(q.value.toLowerCase()))continue;results.append(rowCard(s.kind+" · "+s.size,[s.number,"Gesamt: "+s.total+" · Ausgegeben: "+s.assigned+" · Verfügbar: "+(s.available_good+s.damaged),"Einwandfrei: "+s.available_good+" · Beschädigt: "+s.damaged+" · Nicht tragbar: "+s.broken+" · Reparatur: "+s.repair,s.notes],[b("Bestand bearbeiten",()=>stockForm(s))]))}if(!results.children.length)empty(results,"Keine passenden Bestandspositionen.")};q.addEventListener("input",draw);k.addEventListener("input",draw);draw();
- heading(box,"Zuweisungen, Pfand und Rückkauf");const selectBox=n("div",undefined,"inventory-filters"),member=select(selectBox,"Mitglied","member",[["","Alle Mitglieder"],...data.members.map(x=>[x.id,x.name])]);box.append(selectBox);const assigned=n("div",undefined,"inventory-list");box.append(assigned);
- const drawAssigned=()=>{assigned.replaceChildren();for(const l of list("uniform_loans")){if(member.value&&l.user_id!==member.value)continue;assigned.append(rowCard(person(l.user_id)+" · "+l.kind+" × "+l.quantity,[l.size+" · "+modes[l.mode],condition(l.condition,true),l.payment?payments[l.payment]:"",l.returned_at?refundLabel(l):l.confirmed_at?"Erhalt bestätigt":"Bestätigung offen"],[b("Bearbeiten",()=>assignmentEdit(l))]))}if(!assigned.children.length)empty(assigned,"Keine Zuweisungen.")};member.addEventListener("change",drawAssigned);drawAssigned();
+ heading(box,"Aktuelle Zuweisungen");const selectBox=n("div",undefined,"inventory-filters"),member=select(selectBox,"Mitglied","member",[["","Alle Mitglieder"],...data.members.map(x=>[x.id,x.name])]);box.append(selectBox);const assigned=n("div",undefined,"inventory-list");assigned.id="inventory-uniform-current";box.append(assigned);
+ const drawHistory=uniformHistory(box,true);
+ const drawAssigned=()=>{assigned.replaceChildren();const filtered=list("uniform_loans").filter(l=>!member.value||l.user_id===member.value),current=filtered.filter(l=>!l.returned_at);for(const l of current)assigned.append(uniformCard(l,true));if(!current.length)empty(assigned,"Keine aktuellen Zuweisungen.");drawHistory(filtered)};member.addEventListener("change",drawAssigned);drawAssigned();
  heading(box,"Hemden");const shirts=n("details");shirts.append(n("summary","Angaben der Mitglieder anzeigen"));for(const x of data.members.filter(x=>x.active)){const s=list("shirts").find(y=>y.user_id===x.id);shirts.append(n("p",x.name+" · Blau: "+(s?.blue?"Ja":"Nein / keine Angabe")+" · Weiß: "+(s?.white?"Ja":"Nein / keine Angabe"),"event-small"))}box.append(shirts);
 }
 async function smallPhoto(file){
@@ -188,5 +207,5 @@ async function exportCSV(){
 async function refresh(){if(!account)return;const st=epoch,vs=viewEpoch;try{const d=await api("inventory.list");if(st!==epoch||vs!==viewEpoch||!account)return;data=d;render()}catch(e){if(st===epoch&&vs===viewEpoch)error(e)}}
 async function refreshNotices(){if(!account)return;const st=epoch;try{const d=await api("inventory.notices");if(st!==epoch||!account)return;notices=d.notices||[];window.rfePlanner?.inventoryNoticesChanged()}catch(e){if(st===epoch&&e.code===401)error(e)}}
 el("inventory-refresh").addEventListener("click",()=>{msg("");refresh();refreshNotices()});
-window.rfeInventory={start(a){account=a;epoch++;data=null;notices=[];tab="own";refreshNotices()},stop(){epoch++;viewEpoch++;account=null;data=null;notices=[];busy=false;root().replaceChildren();closeEditor();el("inventory-tabs").replaceChildren();msg("")},open(){viewEpoch++;tab=account?.is_admin||account?.roles?.includes("vorstand")?"instruments":"own";msg("");closeEditor();refresh()},close(){viewEpoch++;data=null;root().replaceChildren();closeEditor();el("inventory-tabs").replaceChildren();msg("")},refreshNotices,notices:()=>notices,async read(id){await api("inventory.read",id?{id}:{});await refreshNotices()},openReports(){switchTab("reports");refresh()}};
+window.rfeInventory={start(a){account=a;epoch++;data=null;notices=[];tab="own";historyOpen.own=historyOpen.manage=false;refreshNotices()},stop(){epoch++;viewEpoch++;account=null;data=null;notices=[];busy=false;historyOpen.own=historyOpen.manage=false;root().replaceChildren();closeEditor();el("inventory-tabs").replaceChildren();msg("")},open(){viewEpoch++;tab=account?.is_admin||account?.roles?.includes("vorstand")?"instruments":"own";msg("");closeEditor();refresh()},close(){viewEpoch++;data=null;root().replaceChildren();closeEditor();el("inventory-tabs").replaceChildren();msg("")},refreshNotices,notices:()=>notices,async read(id){await api("inventory.read",id?{id}:{});await refreshNotices()},openReports(){switchTab("reports");refresh()}};
 })();
