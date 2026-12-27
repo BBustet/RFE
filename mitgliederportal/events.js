@@ -229,15 +229,29 @@
   else el("event-date").value=localNow().slice(0,10);
   el("event-all-day").checked=!!e?.all_day;dateControls();
   el("event-form").querySelectorAll('[name="event-groups"]').forEach(x=>x.checked=!!e?.groups?.includes(x.value));
-  el("event-overview").hidden=true;el("event-new").hidden=true;el("event-editor").hidden=false;el("event-editor").scrollIntoView({block:"start"});el("event-title-input").focus();
+  el("event-delete").hidden=!e;el("event-overview").hidden=true;el("event-new").hidden=true;el("event-editor").hidden=false;el("event-editor").scrollIntoView({block:"start"});el("event-title-input").focus();
  }
- function closeEditor(){editId=null;el("event-editor").hidden=true;el("event-overview").hidden=false;el("event-new").hidden=!data.can_manage;el("event-form").reset()}
+ function closeEditor(){editId=null;el("event-delete").hidden=true;el("event-editor").hidden=true;el("event-overview").hidden=false;el("event-new").hidden=!data.can_manage;el("event-form").reset()}
  el("portal-nav").addEventListener("click",e=>{const b=e.target.closest("[data-view]");if(b)setView(b.dataset.view)});
  document.querySelectorAll("[data-shortcut]").forEach(b=>b.addEventListener("click",()=>setView(b.dataset.shortcut==="own-profile"?"members":b.dataset.shortcut,b.dataset.shortcut==="own-profile")));
  el("dashboard-events").addEventListener("click",()=>setView("events"));el("dashboard-refresh").addEventListener("click",refreshDashboard);
  el("notification-bell").addEventListener("click",()=>{if(currentView==="notifications"){setView(previousView);return}setView("notifications");renderNotifications();el("notification-title").focus();refreshDashboard()});
  el("notification-back").addEventListener("click",()=>{setView(previousView);el("notification-bell").focus()});el("notification-read-all").addEventListener("click",()=>markNotification("all"));
  el("event-new").addEventListener("click",()=>openEditor());el("event-cancel").addEventListener("click",closeEditor);
+ el("event-delete").addEventListener("click",()=>{
+  if(!data.can_manage||!editId)return;
+  const e=data.events.find(x=>x.id===editId);if(!e){status("Dieser Termin ist nicht mehr verfügbar.",true);return}
+  const past=isPast(e),started=e.event_date+"T"+time(e.starts)<=localNow();
+  if(!confirm("Termin endgültig löschen: "+e.title+"?\n\nAuch alle Rückmeldungen und Änderungsanfragen werden gelöscht. "+(past?"Es wird keine Benachrichtigung versendet.":"Die betroffenen Mitglieder werden benachrichtigt.")))return;
+  if(started&&!confirm("Achtung: Dieser Termin hat bereits begonnen oder ist vergangen. Auch die gespeicherte Anwesenheit und die zugehörige Statistik werden unwiderruflich entfernt. Wirklich löschen?"))return;
+  const id=e.id,stamp=epoch;
+  run(el("event-form"),async()=>{
+   await api("events.delete",{event_id:id,confirmed:true,past_confirmed:started});
+   if(stamp!==epoch||!account)return;
+   openParticipation.delete(id);if(editId===id)closeEditor();
+   await load();status("Termin gelöscht.");
+  });
+ });
  el("event-kind-filter").addEventListener("change",renderEvents);
  el("event-list-mode").addEventListener("click",()=>{calendarMode=false;renderEvents()});el("event-calendar-mode").addEventListener("click",()=>{calendarMode=true;selectedDay=null;renderEvents()});
  el("month-prev").addEventListener("click",()=>{month=new Date(month.getFullYear(),month.getMonth()-1,1);selectedDay=null;renderEvents()});
