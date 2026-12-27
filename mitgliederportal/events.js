@@ -3,7 +3,7 @@
  const el=id=>document.getElementById(id);
  const kindLabels={probe:"Probe",auftritt:"Auftritt",veranstaltung:"Veranstaltung",sonstiges:"Sonstiges"};
  const groupLabels={vorstand:"Vorstand",aktiv:"Aktive Mitglieder",unterstuetzer:"Unterstützer"};
- const views=["dashboard","events","announcements","members","admin","password-area","more","notifications","attendance","inventory"];
+ const views=["dashboard","events","announcements","members","admin","password-area","more","notifications","attendance","inventory","year"];
  let data={events:[],notices:[],overdue:[],pending_requests:[],can_manage:false},account=null,editId=null,calendarMode=false,month=null,selectedDay=null,epoch=0, previousView="dashboard",currentView="dashboard",reading=false;const openParticipation=new Set();
  function node(tag,text,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n}
  function button(text,handler,cls="secondary-button"){const n=node("button",text,cls);n.type="button";n.addEventListener("click",handler);return n}
@@ -24,13 +24,14 @@
   if(view!=="admin"&&!el("admin").hidden)leaveAdmin();
   for(const name of views)el(name).hidden=name!==view;
   el("member").hidden=view!=="dashboard";
-  for(const b of el("portal-nav").querySelectorAll("[data-view]")){if(b.dataset.view===view||(b.dataset.view==="more"&&["admin","password-area","inventory"].includes(view)))b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")}
+  for(const b of el("portal-nav").querySelectorAll("[data-view]")){if(b.dataset.view===view||(b.dataset.view==="more"&&["admin","password-area","inventory","year"].includes(view)))b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")}
   if(view==="events"){renderEvents();load().catch(showError)}
   if(view==="attendance")window.rfeAttendance?.open();else window.rfeAttendance?.close();
   if(view!=="events"&&!el("event-editor").hidden)closeEditor();
   if(view==="announcements")window.rfeAnnouncements?.open();else window.rfeAnnouncements?.leave();
   if(view==="members")window.rfeMembers?.open(ownProfile);else window.rfeMembers?.close();
   if(view==="inventory")window.rfeInventory?.open();else window.rfeInventory?.close();
+  if(view==="year")window.rfePlanning?.openYear();else window.rfePlanning?.closeYear();
   window.scrollTo({top:0,behavior:"instant"});
  }
  function showError(e){if(!account)return;if(e.code===401){reset();status("Die Sitzung ist abgelaufen. Bitte erneut anmelden.",true)}else status(e.message||"Termine konnten nicht geladen werden.",true)}
@@ -54,7 +55,7 @@
   const groups=[taskGroup("Offene Rückmeldungen",future.filter(e=>!e.my_answer).map(eventTask)),taskGroup("Vielleicht verbindlich klären",future.filter(e=>e.my_answer==="maybe").map(eventTask)),taskGroup("Ungelesene Mitteilungen",messages.filter(m=>m.unread).map(msgTask)),taskGroup("Offene Lesebestätigungen",messages.filter(m=>m.require_receipt&&!m.confirmed).map(msgTask))].filter(Boolean);
   target.replaceChildren(...groups);if(!groups.length)target.append(node("p","Alles erledigt.","event-small"));
   el("dashboard-board").hidden=!data.can_manage;board.replaceChildren();
-  if(data.can_manage){const req=taskGroup("Offene Änderungsanfragen",data.pending_requests.map(r=>({label:r.name+" · "+r.title+" · "+responseLabel(r.desired),open:()=>openEvent(r.event_id),action:"Bearbeiten"}))),overdue=taskGroup("Abgelaufene Vielleicht-Rückmeldungen",data.overdue.map(r=>({label:r.name+" · "+r.title,open:()=>openEvent(r.event_id),action:"Zum Termin"})));for(const group of [req,overdue])if(group)board.append(group);if(!req&&!overdue)board.append(node("p","Keine offenen Anfragen oder abgelaufenen Vielleicht-Rückmeldungen.","event-small"))}
+  if(data.can_manage){const req=taskGroup("Offene Änderungsanfragen",data.pending_requests.map(r=>({label:r.name+" · "+r.title+" · "+responseLabel(r.desired),open:()=>openEvent(r.event_id),action:"Bearbeiten"}))),overdue=taskGroup("Abgelaufene Vielleicht-Rückmeldungen",data.overdue.map(r=>({label:r.name+" · "+r.title,open:()=>openEvent(r.event_id),action:"Zum Termin"})));const instrument=taskGroup("Offene Instrumentenwechsel",(window.rfePlanning?.pending()||[]).map(r=>({label:r.name+" · "+r.title+" · "+r.desired,open:()=>openEvent(r.event_id),action:"Bearbeiten"})));for(const group of [req,overdue,instrument])if(group)board.append(group);if(!req&&!overdue&&!instrument)board.append(node("p","Keine offenen Anfragen oder abgelaufenen Vielleicht-Rückmeldungen.","event-small"))}
   renderNotifications();
  }
  function notificationItems(){
@@ -62,7 +63,7 @@
   const items=[...data.notices.map(n=>({id:n.id,kind:"event",title:n.message,created:n.created_at,unread:!n.read_at,eventId:n.event_id})),...(window.rfeInventory?.notices()||[]).map(n=>({id:n.id,kind:"inventory",title:n.message,created:n.created_at,unread:!n.read_at})),...announcements().map(m=>({id:m.id,kind:"announcement",title:m.title,created:m.publish_at,unread:!!m.unread}))];
   return items.filter(n=>n.unread||Date.parse(n.created)>=cutoff).sort((a,b)=>Number(b.unread)-Number(a.unread)||(Date.parse(b.created)||0)-(Date.parse(a.created)||0));
  }
- async function refreshDashboard(){await Promise.all([load().catch(showError),window.rfeAnnouncements?.refresh(),window.rfeInventory?.refreshNotices()])}
+ async function refreshDashboard(){await Promise.all([load().catch(showError),window.rfeAnnouncements?.refresh(),window.rfeInventory?.refreshNotices(),window.rfePlanning?.refreshPending()])}
  async function markNotification(kind,id){
   if(!account||reading)return;const stamp=epoch;reading=true;renderNotifications();
   try{if(kind==="inventory")await window.rfeInventory?.read(id);else {await api("events.notificationsRead",{kind,id});if(kind==="all")await window.rfeInventory?.read();}if(stamp!==epoch||!account)return;
@@ -190,6 +191,7 @@
     panel.append(row)
    }}
    if(info.can_manage&&participants.length){const manage=node("details",undefined,"participant-names");manage.append(node("summary","Rückmeldungen verwalten"),createManagerForm(e,info));panel.append(manage)}
+   window.rfePlanning?.mountLineup(e,panel);
   }catch(err){if(!panel.isConnected)return;panel.replaceChildren(node("p",err.message||"Teilnehmer konnten nicht geladen werden.","status error"))}
  }
  function eventCard(e){
@@ -230,9 +232,9 @@
   else el("event-date").value=localNow().slice(0,10);
   el("event-all-day").checked=!!e?.all_day;dateControls();
   el("event-form").querySelectorAll('[name="event-groups"]').forEach(x=>x.checked=!!e?.groups?.includes(x.value));
-  el("event-delete").hidden=!e;el("event-overview").hidden=true;el("event-new").hidden=true;el("event-editor").hidden=false;el("event-editor").scrollIntoView({block:"start"});el("event-title-input").focus();
+  el("event-delete").hidden=!e;el("event-overview").hidden=true;el("event-new").hidden=true;el("event-editor").hidden=false;window.rfePlanning?.openTemplates(!!e);el("event-editor").scrollIntoView({block:"start"});el("event-title-input").focus();
  }
- function closeEditor(){editId=null;el("event-delete").hidden=true;el("event-editor").hidden=true;el("event-overview").hidden=false;el("event-new").hidden=!data.can_manage;el("event-form").reset()}
+ function closeEditor(){window.rfePlanning?.closeTemplates();editId=null;el("event-delete").hidden=true;el("event-editor").hidden=true;el("event-overview").hidden=false;el("event-new").hidden=!data.can_manage;el("event-form").reset()}
  el("portal-nav").addEventListener("click",e=>{const b=e.target.closest("[data-view]");if(b)setView(b.dataset.view)});
  document.querySelectorAll("[data-shortcut]").forEach(b=>b.addEventListener("click",()=>setView(b.dataset.shortcut==="own-profile"?"members":b.dataset.shortcut,b.dataset.shortcut==="own-profile")));
  el("dashboard-events").addEventListener("click",()=>setView("events"));el("dashboard-refresh").addEventListener("click",refreshDashboard);
@@ -268,10 +270,10 @@
   closeEditor();await load();status("Termin gespeichert.");
  })});
  window.rfePlanner={
-  refreshTasks:renderTasks,
+  refreshTasks:renderTasks,reloadEvents:()=>load().catch(showError),
   inventoryNoticesChanged:renderNotifications,
-  start(a){account=a;if(a.must_change_password)return;epoch++;previousView="dashboard";currentView="dashboard";reading=false;el("notification-bell").hidden=false;const [y,m]=localNow().split("-").map(Number);month=new Date(y,m-1,1);selectedDay=null;calendarMode=false;el("event-archive").open=false;el("portal-nav").hidden=false;el("nav-admin").hidden=!a.is_admin;el("more-admin").hidden=!a.is_admin;el("portal-shell").classList.add("wide");setView("dashboard");load().catch(showError);window.rfeAnnouncements?.start(a);window.rfeMembers?.start(a);window.rfePush?.start(a);window.rfeCalendar?.start();window.rfeAttendance?.start(a);window.rfeInventory?.start(a)},
-  stop(){window.rfeInventory?.stop();window.rfeCalendar?.stop();window.rfeAttendance?.stop();window.rfePush?.stop();window.rfeMembers?.stop();window.rfeAnnouncements?.stop();epoch++;account=null;reading=false;el("notification-bell").hidden=true;el("notification-count").hidden=true;el("notification-count").textContent="0";el("notification-bell").setAttribute("aria-expanded","false");el("notification-bell").setAttribute("aria-label","Benachrichtigungen öffnen");el("dashboard-board").hidden=true;openParticipation.clear();data={events:[],notices:[],overdue:[],pending_requests:[],can_manage:false};closeEditor();for(const id of ["portal-nav","dashboard","events","announcements","members","more","notifications","attendance","inventory"])el(id).hidden=true;for(const id of ["next-event","event-results","event-past-results","dashboard-tasks","dashboard-board-tasks","notification-list","notification-summary","calendar-days"])el(id).replaceChildren()}
+  start(a){account=a;if(a.must_change_password)return;epoch++;previousView="dashboard";currentView="dashboard";reading=false;el("notification-bell").hidden=false;const [y,m]=localNow().split("-").map(Number);month=new Date(y,m-1,1);selectedDay=null;calendarMode=false;el("event-archive").open=false;el("portal-nav").hidden=false;el("nav-admin").hidden=!a.is_admin;el("more-admin").hidden=!a.is_admin;el("portal-shell").classList.add("wide");setView("dashboard");load().catch(showError);window.rfeAnnouncements?.start(a);window.rfeMembers?.start(a);window.rfePush?.start(a);window.rfeCalendar?.start();window.rfeAttendance?.start(a);window.rfeInventory?.start(a);window.rfePlanning?.start(a)},
+  stop(){window.rfePlanning?.stop();window.rfeInventory?.stop();window.rfeCalendar?.stop();window.rfeAttendance?.stop();window.rfePush?.stop();window.rfeMembers?.stop();window.rfeAnnouncements?.stop();epoch++;account=null;reading=false;el("notification-bell").hidden=true;el("notification-count").hidden=true;el("notification-count").textContent="0";el("notification-bell").setAttribute("aria-expanded","false");el("notification-bell").setAttribute("aria-label","Benachrichtigungen öffnen");el("dashboard-board").hidden=true;openParticipation.clear();data={events:[],notices:[],overdue:[],pending_requests:[],can_manage:false};closeEditor();for(const id of ["portal-nav","dashboard","events","announcements","members","more","notifications","attendance","inventory","year"])el(id).hidden=true;for(const id of ["next-event","event-results","event-past-results","dashboard-tasks","dashboard-board-tasks","notification-list","notification-summary","calendar-days"])el(id).replaceChildren()}
  };
 })();
 
