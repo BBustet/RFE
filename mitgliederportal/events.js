@@ -11,7 +11,9 @@
  function isoDay(y,m,d){return String(y).padStart(4,"0")+"-"+String(m+1).padStart(2,"0")+"-"+String(d).padStart(2,"0")}
  function dateLabel(iso){return new Intl.DateTimeFormat("de-DE",{weekday:"long",day:"numeric",month:"long",year:"numeric"}).format(new Date(iso+"T12:00:00"))}
  const time=t=>t?t.slice(0,5):"";
- function when(e){const end=time(e.ends);return dateLabel(e.event_date)+", "+time(e.starts)+(end?"–"+end:"")+" Uhr"+(end&&end<time(e.starts)?" (bis Folgetag)":"")}
+ function nextDay(date){const d=new Date(date+"T12:00:00Z");d.setUTCDate(d.getUTCDate()+1);return d.toISOString().slice(0,10)}
+ function lastDay(e){return e.end_date||(e.ends&&time(e.ends)<time(e.starts)?nextDay(e.event_date):e.event_date)}
+ function when(e){const last=lastDay(e),end=time(e.ends),span=last!==e.event_date;if(e.all_day)return dateLabel(e.event_date)+(span?" bis "+dateLabel(last):"")+" · Ganztägig";if(span)return dateLabel(e.event_date)+", "+time(e.starts)+" Uhr bis "+dateLabel(last)+(end?", "+end+" Uhr":"");return dateLabel(e.event_date)+", "+time(e.starts)+(end?"–"+end:"")+" Uhr"}
  function setView(view,ownProfile=false){
   if(!account||account.must_change_password)return;
   if(view==="admin"&&!account.is_admin)return;
@@ -85,14 +87,13 @@
   }
  }
  function renderDashboard(){
-  const target=el("next-event");target.replaceChildren();const upcoming=[...data.events].filter(x=>x.event_date+"T"+time(x.starts)>=localNow()).sort((a,b)=>(a.event_date+a.starts).localeCompare(b.event_date+b.starts));const e=upcoming.find(x=>x.eligible)||upcoming[0];
+  const target=el("next-event");target.replaceChildren();const upcoming=[...data.events].filter(x=>x.event_date+"T"+time(x.starts)>=localNow()||((x.all_day||x.end_date)&&!isPast(x))).sort((a,b)=>(a.event_date+a.starts).localeCompare(b.event_date+b.starts));const e=upcoming.find(x=>x.eligible)||upcoming[0];
   if(e){target.append(node("strong",e.title,"next-event-title"),node("p",when(e),"event-small"));if(e.venue)target.append(node("p",e.venue,"event-small"));if(e.eligible)target.append(quickResponses(e));target.append(button("Termindetails",()=>showParticipation(e)))}
   else target.append(node("p","Keine bevorstehenden Termine."));
   renderTasks();
  }
  function isPast(e){
-  const now=localNow();if(!e.ends)return e.event_date<now.slice(0,10);
-  let date=e.event_date;if(time(e.ends)<time(e.starts)){const d=new Date(date+"T12:00:00Z");d.setUTCDate(d.getUTCDate()+1);date=d.toISOString().slice(0,10)}
+  const now=localNow(),date=lastDay(e);if(e.all_day||!e.ends)return date<now.slice(0,10);
   return date+"T"+time(e.ends)<=now;
  }
  function filtered(){const k=el("event-kind-filter").value;return data.events.filter(e=>!k||e.kind===k)}
@@ -101,7 +102,7 @@
   const days=el("calendar-days");days.replaceChildren();
   const first=(new Date(y,m,1).getDay()+6)%7,total=new Date(y,m+1,0).getDate(),today=localNow().slice(0,10);
   for(let i=0;i<first;i++)days.append(node("span",undefined,"calendar-blank"));
-  for(let d=1;d<=total;d++){const iso=isoDay(y,m,d),count=events.filter(e=>e.event_date===iso).length;
+  for(let d=1;d<=total;d++){const iso=isoDay(y,m,d),count=events.filter(e=>e.event_date<=iso&&lastDay(e)>=iso).length;
    const b=button(String(d),()=>{selectedDay=iso;renderEvents()},"calendar-day");
    b.setAttribute("aria-label",dateLabel(iso)+(count?", "+count+" Termine":""));
    if(iso===selectedDay)b.setAttribute("aria-pressed","true");else b.setAttribute("aria-pressed","false");
@@ -213,17 +214,20 @@
   const events=filtered();el("event-calendar").hidden=!calendarMode;
   el("event-list-mode").setAttribute("aria-pressed",String(!calendarMode));el("event-calendar-mode").setAttribute("aria-pressed",String(calendarMode));
   let shown=events;
-  if(calendarMode){renderCalendar(events);const prefix=isoDay(month.getFullYear(),month.getMonth(),1).slice(0,7);shown=events.filter(e=>selectedDay?e.event_date===selectedDay:e.event_date.startsWith(prefix))}
+  if(calendarMode){renderCalendar(events);const from=isoDay(month.getFullYear(),month.getMonth(),1),to=isoDay(month.getFullYear(),month.getMonth(),new Date(month.getFullYear(),month.getMonth()+1,0).getDate());shown=events.filter(e=>selectedDay?e.event_date<=selectedDay&&lastDay(e)>=selectedDay:e.event_date<=to&&lastDay(e)>=from)}
   const archive=el("event-archive"),past=el("event-past-results"),out=el("event-results");out.replaceChildren();past.replaceChildren();
   const ordered=[...shown].sort((a,b)=>(a.event_date+a.starts).localeCompare(b.event_date+b.starts));const future=calendarMode?ordered:ordered.filter(e=>!isPast(e));const previous=calendarMode?[]:ordered.filter(isPast).reverse();
   if(!future.length)out.append(node("p",calendarMode?"Keine Termine in dieser Ansicht.":"Keine bevorstehenden Termine.","empty-state"));else future.forEach(e=>out.append(eventCard(e)));
   archive.hidden=calendarMode||!previous.length;el("event-archive-count").textContent=String(previous.length);if(!archive.hidden)previous.forEach(e=>past.append(eventCard(e)));
  }
+ function dateControls(){const all=el("event-all-day").checked;el("event-start-wrap").hidden=all;el("event-end-wrap").hidden=all;el("event-start").disabled=all;el("event-start").required=!all;el("event-end").disabled=all;el("event-end-date").min=el("event-date").value;el("event-end").required=!all&&!!el("event-end-date").value}
+ for(const id of ["event-all-day","event-date","event-end-date"])el(id).addEventListener("change",dateControls);
  function openEditor(e=null){
   if(!data.can_manage)return;editId=e?.id||null;el("event-editor-title").textContent=e?"Termin bearbeiten":"Termin erstellen";el("event-form").reset();
-  const fields={"event-title-input":"title","event-type":"kind","event-date":"event_date","event-start":"starts","event-end":"ends","event-meeting":"meeting_place","event-meeting-time":"meeting_time","event-venue":"venue","event-dress":"dress","event-details":"details","event-deadline":"response_deadline"};
+  const fields={"event-title-input":"title","event-type":"kind","event-date":"event_date","event-end-date":"end_date","event-start":"starts","event-end":"ends","event-meeting":"meeting_place","event-meeting-time":"meeting_time","event-venue":"venue","event-dress":"dress","event-details":"details","event-deadline":"response_deadline"};
   if(e)for(const [id,key] of Object.entries(fields)){let v=e[key]||"";if(["starts","ends","meeting_time"].includes(key))v=time(v);if(key==="response_deadline")v=v.slice(0,16);el(id).value=v}
   else el("event-date").value=localNow().slice(0,10);
+  el("event-all-day").checked=!!e?.all_day;dateControls();
   el("event-form").querySelectorAll('[name="event-groups"]').forEach(x=>x.checked=!!e?.groups?.includes(x.value));
   el("event-overview").hidden=true;el("event-new").hidden=true;el("event-editor").hidden=false;el("event-editor").scrollIntoView({block:"start"});el("event-title-input").focus();
  }
@@ -241,8 +245,11 @@
  el("event-form").addEventListener("submit",e=>{e.preventDefault();const form=e.currentTarget;run(form,async()=>{
   const val=id=>el(id).value;
   const groups=[...form.querySelectorAll('[name="event-groups"]:checked')].map(x=>x.value);if(!groups.length)throw Error("Bitte mindestens eine Benutzergruppe auswählen.");
-  if(val("event-deadline")>val("event-date")+"T"+val("event-start"))throw Error("Die Rückmeldefrist darf nicht nach dem Terminbeginn liegen.");
-  await api("events.save",{id:editId,title:val("event-title-input"),kind:val("event-type"),event_date:val("event-date"),starts:val("event-start"),ends:val("event-end"),meeting_place:val("event-meeting"),meeting_time:val("event-meeting-time"),venue:val("event-venue"),dress:val("event-dress"),details:val("event-details"),response_deadline:val("event-deadline"),groups});
+  const allDay=el("event-all-day").checked,endDate=val("event-end-date");
+  if(endDate&&endDate<val("event-date"))throw Error("Das Enddatum darf nicht vor dem Beginndatum liegen.");
+  if(!allDay&&endDate&&endDate===val("event-date")&&val("event-end")<val("event-start"))throw Error("Die Endzeit darf nicht vor dem Beginn liegen.");
+  if(val("event-deadline")>val("event-date")+"T"+(allDay?"00:00":val("event-start")))throw Error("Die Rückmeldefrist darf nicht nach dem Terminbeginn liegen.");
+  await api("events.save",{id:editId,title:val("event-title-input"),kind:val("event-type"),event_date:val("event-date"),starts:allDay?"":val("event-start"),ends:allDay?"":val("event-end"),all_day:allDay,end_date:endDate,meeting_place:val("event-meeting"),meeting_time:val("event-meeting-time"),venue:val("event-venue"),dress:val("event-dress"),details:val("event-details"),response_deadline:val("event-deadline"),groups});
   closeEditor();await load();status("Termin gespeichert.");
  })});
  window.rfePlanner={
