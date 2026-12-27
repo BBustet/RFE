@@ -74,7 +74,7 @@ $("login").addEventListener("submit",e=>{e.preventDefault();run(e.currentTarget,
  try{const data=await request("/auth/v1/token?grant_type=password",{email:username+"@rfe.invalid",password});token=data.access_token;const result=await api("me");me=result.account;}catch(err){reset();throw new Error("Anmeldung fehlgeschlagen. Prüfe deine Zugangsdaten oder wende dich an den Administrator.");}
  $("login").reset();showProfile();window.rfePlanner?.start(me);if(me.is_admin&&!me.must_change_password)await refresh();status(me.must_change_password?"Bitte ändere zuerst dein vorläufiges Passwort.":"Erfolgreich angemeldet.");
 });});
-$("logout").addEventListener("click",async()=>{const t=token;reset();try{if(t)await request("/auth/v1/logout?scope=local",undefined,t)}catch{}status("Abgemeldet.");});
+$("logout").addEventListener("click",async()=>{const t=token;$("logout").disabled=true;try{await Promise.race([window.rfePush?.logout(),new Promise(r=>setTimeout(r,3500))])}catch{}if(t!==token){$("logout").disabled=false;return}reset();$("logout").disabled=false;try{if(t)await request("/auth/v1/logout?scope=local",undefined,t)}catch{}status("Abgemeldet.");});
 $("password-form").addEventListener("submit",e=>{e.preventDefault();run(e.currentTarget,async()=>{
  if($("new-password").value!==$("confirm-password").value)throw new Error("Die neuen Passwörter stimmen nicht überein.");
  await api("changePassword",{current:$("current-password").value,password:$("new-password").value});

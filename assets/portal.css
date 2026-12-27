@@ -435,3 +435,13 @@ html[data-rfe-theme="dark"] .portal-page .directory-account-status.account-inact
 .portal-page .pwa-install-button{margin-top:12px}
 @media(display-mode:standalone){.portal-page [data-app-install]{display:none!important}}
 @media(max-width:520px){.portal-page .pwa-install-platforms{grid-template-columns:1fr}}
+
+/* Voluntary push settings, scoped to the current device. */
+.portal-page .push-settings{margin-top:20px;padding:16px}
+.portal-page .push-settings .event-form-section{padding:10px 12px}
+.portal-page .push-settings .checkbox-label{display:flex;align-items:flex-start;gap:8px;min-height:44px;white-space:normal;overflow-wrap:anywhere;padding:8px 0}
+.portal-page .push-settings .checkbox-label input{flex:none}
+.portal-page .push-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.portal-page .push-actions .action{width:auto;margin:0}
+.portal-page .push-settings .push-actions{margin:12px 0}
+@media(max-width:520px){.portal-page .push-settings .push-actions button{width:100%}.portal-page #notifications .module-heading>.push-actions{width:100%}}
