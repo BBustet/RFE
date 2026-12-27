@@ -7,24 +7,46 @@ const files={
  '/RFE/':'index.html','/RFE/index.html':'index.html',
  '/RFE/mitgliederportal/':'mitgliederportal/index.html','/RFE/mitgliederportal/index.html':'mitgliederportal/index.html',
  '/RFE/assets/style.css':'assets/style.css','/RFE/assets/portal.css':'assets/portal.css','/RFE/assets/logo.webp':'assets/logo.webp',
+ '/RFE/mitgliederportal/manifest.webmanifest':'mitgliederportal/manifest.webmanifest','/RFE/mitgliederportal/pwa.js':'mitgliederportal/pwa.js','/RFE/mitgliederportal/sw.js':'mitgliederportal/sw.js',
+ '/RFE/mitgliederportal/icons/icon-192.png':'mitgliederportal/icons/icon-192.png','/RFE/mitgliederportal/icons/icon-512.png':'mitgliederportal/icons/icon-512.png','/RFE/mitgliederportal/icons/icon-maskable.png':'mitgliederportal/icons/icon-maskable.png','/RFE/mitgliederportal/icons/apple-touch-icon.png':'mitgliederportal/icons/apple-touch-icon.png',
  '/RFE/mitgliederportal/portal.js':'mitgliederportal/portal.js','/RFE/mitgliederportal/events.js':'mitgliederportal/events.js','/RFE/mitgliederportal/announcements.js':'mitgliederportal/announcements.js','/RFE/mitgliederportal/members.js':'mitgliederportal/members.js',
  '/RFE/mission100/':'mission100/index.html','/RFE/mission100/index.html':'mission100/index.html',
  '/RFE/mission100/presentation.css':'mission100/presentation.css','/RFE/mission100/presentation.js':'mission100/presentation.js','/RFE/mission100/startbild.webp':'mission100/startbild.webp'
 };
+function contentType(fp){return fp.endsWith(".css")?"text/css":fp.endsWith(".js")?"application/javascript":fp.endsWith(".webp")?"image/webp":fp.endsWith(".png")?"image/png":fp.endsWith(".webmanifest")?"application/manifest+json":"text/html";}
+async function testPwa(browser){
+ const http=require("node:http");
+ const server=http.createServer((req,res)=>{const name=files[new URL(req.url,"http://127.0.0.1").pathname];if(!name){res.writeHead(404);res.end();return}const fp=path.join(repo,name);res.writeHead(200,{"Content-Type":contentType(fp),"Cache-Control":"no-store"});res.end(fs.readFileSync(fp));});
+ await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));const context=await browser.newContext();
+ try{
+  const page=await context.newPage(),base="http://127.0.0.1:"+server.address().port+"/RFE/mitgliederportal/";
+  await page.goto(base);await page.locator("#login-install summary").click();await page.locator("#login-install").getByText("iPhone und iPad",{exact:true}).waitFor();await page.locator("#login-install").getByText("Android",{exact:true}).waitFor();
+  const manifest=await page.evaluate(async()=>{const res=await fetch(document.querySelector('link[rel="manifest"]').href);return res.json()});assert.equal(manifest.display,"standalone");assert.equal(manifest.name,"RFE Portal");assert.equal(new URL(manifest.start_url,base).href,base);assert.equal(new URL(manifest.scope,base).href,base);
+  for(const icon of manifest.icons){const res=await context.request.get(new URL(icon.src,base).href);assert.ok(res.ok());const bytes=await res.body();assert.equal(bytes.readUInt32BE(16),Number(icon.sizes.split("x")[0]));assert.equal(bytes.readUInt32BE(20),Number(icon.sizes.split("x")[1]));}
+  const apple=await context.request.get(base+"icons/apple-touch-icon.png");assert.equal((await apple.body()).readUInt32BE(16),180);
+  await page.waitForFunction(()=>navigator.serviceWorker.controller!==null);assert.equal(await page.evaluate(async()=>{const registration=await navigator.serviceWorker.ready;return registration.scope}),base);
+  assert.deepEqual(await page.evaluate(()=>caches.keys()),[]);
+  await page.evaluate(()=>{const e=new Event("beforeinstallprompt",{cancelable:true});e.prompt=()=>Promise.resolve();e.userChoice=Promise.resolve({outcome:"dismissed"});window.dispatchEvent(e)});
+  await page.locator("#login-install .pwa-install-button").waitFor({state:"visible"});await page.locator("#login-install .pwa-install-button").click();await page.locator("#login-install .pwa-install-button").waitFor({state:"hidden"});
+  await context.setOffline(true);await page.reload();await page.getByRole("heading",{name:"Du bist offline"}).waitFor();assert.deepEqual(await page.evaluate(()=>caches.keys()),[]);
+  await context.setOffline(false);await page.getByRole("link",{name:"Erneut versuchen"}).click();await page.locator("#login").waitFor({state:"visible"});console.log("PWA manifest, icons, app scope, install button, offline fallback, no offline cache passed");
+ }finally{await context.close();await new Promise(resolve=>server.close(resolve));}
+}
 const fake={user_id:"test",first_name:"Test",last_name:"Administrator",username:"test.administrator",roles:["vorstand","aktiv"],is_admin:true,is_owner:true,active:true,must_change_password:false};
 const demoEvent={id:"test-event",title:"Testprobe",kind:"probe",event_date:"2099-12-01",starts:"18:00:00",ends:null,response_deadline:"2099-11-25T18:00:00",maybe_cutoff:"2099-11-28T18:00:00",groups:["aktiv"],eligible:true,my_answer:"maybe",maybe_overdue:false,venue:"Testort"};
 async function main(){
  const browser=await chromium.launch();
  try{
+  await testPwa(browser);
   for(const [w,h,touch] of [[320,568,true],[390,844,true],[768,1024,true],[1024,768,true],[1440,900,false]]){
-   const context=await browser.newContext({viewport:{width:w,height:h},isMobile:touch,hasTouch:touch,deviceScaleFactor:1});
+   const context=await browser.newContext({viewport:{width:w,height:h},isMobile:touch,hasTouch:touch,deviceScaleFactor:1,serviceWorkers:"block"});
    const page=await context.newPage();let locked=false,pending=false,approved=false,responded=false,receipt=false,commented=false,uploaded=false,memberSaved=false,deleted=false,cancelDelete=true,noticeRead=false,oldNoticeRead=false,annRead=false;page.on("dialog",d=>{if(d.message().startsWith("Mitteilung endgültig löschen")&&cancelDelete){cancelDelete=false;return d.dismiss()}return d.accept()});
    await page.route('**/*',async r=>{
     const u=new URL(r.request().url());
     if(u.hostname==="bbustet.github.io"){
      const name=files[u.pathname];if(!name)return r.fulfill({status:404,body:""});
      const fp=path.join(repo,name);if(!fs.existsSync(fp))return r.fulfill({status:404,body:""});
-     const type=fp.endsWith(".css")?"text/css":fp.endsWith(".js")?"application/javascript":fp.endsWith(".webp")?"image/webp":"text/html";
+     const type=contentType(fp);
      return r.fulfill({body:fs.readFileSync(fp),contentType:type});
     }
     const headers={"access-control-allow-origin":"https://bbustet.github.io","access-control-allow-headers":"apikey,authorization,content-type","access-control-allow-methods":"POST, OPTIONS","content-type":"application/json"};
@@ -61,7 +83,7 @@ async function main(){
    };
    await page.goto("https://bbustet.github.io/RFE/");await check("home "+w);
    await page.getByRole("link",{name:"Zum Mitgliederportal"}).click();await check("login "+w);
-   await page.locator("#username").fill("test.administrator");await page.locator("#password").fill("mock-only-password");
+   await page.locator("#login-install summary").click();await check("app install guide "+w);await page.locator("#login-install summary").click();await page.locator("#username").fill("test.administrator");await page.locator("#password").fill("mock-only-password");
    await page.getByRole("button",{name:"Anmelden",exact:true}).click();
    await page.locator("#dashboard").waitFor({state:"visible"});await page.getByText("Erfolgreich angemeldet.",{exact:true}).waitFor();await page.getByRole("button",{name:"Statusmeldung schließen"}).click();assert.ok(await page.locator("#status-notice").isHidden());await check("dashboard "+w);await page.locator("#notification-count").filter({hasText:/^3$/}).waitFor();await page.locator("#dashboard-board").getByText("Abgelaufene Vielleicht-Rückmeldungen",{exact:true}).waitFor();await page.locator("#notification-bell").click();await page.locator("#notifications").waitFor({state:"visible"});await page.locator("#notification-list").getByText("Alte ungelesene Nachricht",{exact:true}).waitFor();assert.equal(await page.locator("#notification-list").getByText("Alte gelesene Nachricht",{exact:true}).count(),0);await check("notifications "+w);await page.locator(".notification-row").filter({hasText:"Aktuelle Terminänderung"}).getByRole("button",{name:"Als gelesen markieren"}).click();await page.locator("#notification-count").filter({hasText:/^2$/}).waitFor();assert.ok(noticeRead);await page.locator("#notification-read-all").click();await page.locator("#notification-summary").filter({hasText:/^0 ungelesene Benachrichtigungen$/}).waitFor();assert.ok(oldNoticeRead&&annRead&&!receipt);assert.equal(await page.locator("#notification-list").getByText("Alte ungelesene Nachricht",{exact:true}).count(),0);await page.locator("#notification-back").click();await page.locator("#dashboard-tasks").getByText("Offene Lesebestätigungen",{exact:true}).waitFor();await page.locator("#next-event .quick-answer-yes").click();await page.locator("#next-event").getByText("Deine Rückmeldung: Zusage",{exact:true}).waitFor();assert.ok(responded);await page.getByText("Rückmeldung gespeichert.",{exact:true}).waitFor();await page.getByRole("button",{name:"Statusmeldung schließen"}).click();assert.equal(await page.locator("#portal-nav").evaluate(e=>getComputedStyle(e).position),w<900?"fixed":"sticky");await page.locator("#theme-toggle").click();assert.equal(await page.locator("html").getAttribute("data-rfe-theme"),"dark");await check("dark dashboard "+w);await page.locator("#theme-toggle").click();assert.equal(await page.locator("html").getAttribute("data-rfe-theme"),"light");await page.getByRole("button",{name:"Eigenes Profil öffnen",exact:true}).click();await page.locator("#members-editor").waitFor({state:"visible"});await page.locator("#members-cancel").click();await page.getByRole("button",{name:"Start",exact:true}).click();await page.locator("#dashboard").waitFor({state:"visible"});await page.getByRole("button",{name:"Termine",exact:true}).click();await page.locator("#event-new").waitFor({state:"visible"});await check("events "+w);await page.locator("#event-calendar-mode").click();await check("calendar "+w);await page.locator("#event-new").click();assert.equal(await page.locator("#event-overview").isHidden(),true);assert.equal(await page.locator("#event-form .event-form-section").count(),5);assert.equal(await page.locator("#event-end").getAttribute("required"),null);await page.locator("#event-title-input").fill("Testprobe");await page.locator("#event-form input[name=event-groups]").first().check();await check("event editor "+w);await page.locator("#event-cancel").click();await page.locator("#event-list-mode").click();assert.ok((await page.locator(".event-date-line").first().textContent()).includes("18:00 Uhr"));await page.locator("#event-archive > summary").click();await page.getByText("Vergangene Probe",{exact:true}).waitFor();await page.locator("#event-archive > summary").click();await page.locator("#event-results .participation summary").first().click();await page.locator("#event-results .response-counts").waitFor({state:"visible"});assert.equal(await page.locator("#event-results .participant-list").isHidden(),true);await page.locator("#event-results .participant-names summary").first().click();await page.locator("#event-results .participant-list").waitFor({state:"visible"});await check("participants "+w);
    await page.locator("#event-results").getByText("Deine Rückmeldung: Zusage",{exact:true}).waitFor();assert.ok(responded);

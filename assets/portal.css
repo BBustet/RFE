@@ -421,3 +421,17 @@ html[data-rfe-theme="dark"] .portal-page .directory-account-status.account-inact
 .notification-actions{display:flex;gap:8px;flex-wrap:wrap;max-width:100%}.notification-actions button{font-size:13px}.notification-footnote{margin-top:16px}
 .portal-page #next-event .quick-response-buttons{margin-bottom:6px}.portal-page #next-event .quick-responses{margin-top:12px}
 @media(max-width:600px){.portal-page .wide .account-header{flex-wrap:nowrap;gap:6px}.portal-page .wide .account-header h1{font-size:clamp(17px,5vw,21px);min-width:0}.portal-page .account-header-actions{gap:6px}.portal-page .wide .notification-bell{padding:7px;min-width:44px}.portal-page .notification-row{padding:12px;gap:8px}.notification-actions{width:100%}.notification-actions button{flex:1;min-width:0}.portal-page .notification-toolbar #notification-read-all{width:100%}}
+
+/* Installable RFE web app */
+#login[hidden]+#login-install{display:none}
+.portal-page .pwa-help{margin:18px 0 0;border:1px solid var(--line);border-radius:11px;background:var(--surface);min-width:0}
+.portal-page .pwa-help summary{min-height:44px;padding:12px 14px;cursor:pointer;font-size:15px;font-weight:650;color:var(--navy);overflow-wrap:anywhere}
+.portal-page .pwa-help-content{border-top:1px solid var(--line);padding:14px}
+.portal-page .pwa-install-platforms{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px;margin:12px 0}
+.portal-page .pwa-install-platforms section{min-width:0;padding:12px;background:var(--surface-soft);border-radius:8px;overflow-wrap:anywhere}
+.portal-page .pwa-install-platforms h4{margin:0 0 8px;color:var(--navy);font-size:14px}
+.portal-page .pwa-install-platforms ol{margin:0;padding-left:19px;color:var(--ink);font-size:13px;line-height:1.55}
+.portal-page .pwa-install-platforms p{margin:0;font-size:13px;line-height:1.55}
+.portal-page .pwa-install-button{margin-top:12px}
+@media(display-mode:standalone){.portal-page [data-app-install]{display:none!important}}
+@media(max-width:520px){.portal-page .pwa-install-platforms{grid-template-columns:1fr}}
