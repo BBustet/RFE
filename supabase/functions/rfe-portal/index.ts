@@ -60,6 +60,14 @@ async function ann(actor:string,action:string,input:unknown){
 }
 function objectPath(p:unknown){if(typeof p!=="string"||!p.split("/").every(x=>uuid(x))||p.split("/").length!==2)fail(500,"Ungültiger Speicherpfad.");return p as string;}
 async function removeObject(path:string){await call("/storage/v1/object/"+bucket,"DELETE",{prefixes:[objectPath(path)]})}
+const passiveBucket="rfe-passive-documents";
+async function passiveDoc(actor:string,action:string,input:unknown){
+ const result=await call("/rest/v1/rpc/rfe_passive_documents_api","POST",{p_actor:actor,p_action:action,p_input:input});
+ if(result?.error)fail(Number(result.status)||400,String(result.error));return result;
+}
+async function removePassiveObject(path:string){
+ await call("/storage/v1/object/"+passiveBucket,"DELETE",{prefixes:[objectPath(path)]});
+}
 Deno.serve(async req=>{
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers:CORS});
  if(req.method!=="POST")return reply({error:"Methode nicht erlaubt."},405);
@@ -76,7 +84,7 @@ Deno.serve(async req=>{
   if(Number(req.headers.get("content-length")||0)>7100000)fail(413,"Anfrage zu groß.");
   const raw=await req.text();if(raw.length>7100000)fail(413,"Anfrage zu groß.");
   const input=JSON.parse(raw);
-  if(raw.length>15000&&input.action!=="announcements.upload"&&input.action!=="inventory.report")fail(413,"Anfrage zu groß.");
+  if(raw.length>15000&&input.action!=="announcements.upload"&&input.action!=="inventory.report"&&input.action!=="passive.documentUpload")fail(413,"Anfrage zu groß.");
   if(input.action==="me")return reply({account:me});
   if(input.action==="changePassword"){
    if(typeof input.current!=="string"||typeof input.password!=="string"||input.password.length<8||new TextEncoder().encode(input.password).length>72||input.current===input.password)fail(400,"Das neue Passwort muss mindestens 8 Zeichen lang sein und sich vom alten unterscheiden.");
@@ -100,6 +108,42 @@ Deno.serve(async req=>{
   if(typeof input.action==="string"&&input.action.startsWith("passive.")){
    if(!me.is_admin&&!me.roles.includes("vorstand"))fail(403,"Keine Berechtigung.");
    const action=input.action.slice(8);
+   if(action==="documentList")return reply(await passiveDoc(user.id,"list",{member_id:input.member_id}));
+   if(action==="documentUpload"){
+    const file=fileBytes(input);
+    if(!["application/pdf","image/jpeg","image/png","image/webp"].includes(file.mime))fail(400,"Bitte PDF, JPG, PNG oder WebP verwenden.");
+    const reserved=await passiveDoc(user.id,"reserve",{member_id:input.member_id,name:file.name,mime:file.mime,size_bytes:file.bytes.length});
+    const path=objectPath(reserved.path);
+    try{
+     const res=await fetch(URL+"/storage/v1/object/"+passiveBucket+"/"+path,{method:"POST",headers:{apikey:SERVICE,Authorization:"Bearer "+SERVICE,"Content-Type":file.mime,"x-upsert":"false","Cache-Control":"no-store"},body:file.bytes});
+     if(!res.ok)fail(502,"Der Upload ist fehlgeschlagen.");
+     await passiveDoc(user.id,"ready",{file_id:reserved.id});
+     return reply({ok:true,id:reserved.id});
+    }catch(err){
+     // If the ready response was lost, don't delete a successfully registered attachment.
+     try{
+      const pending=await passiveDoc(user.id,"pending",{file_id:reserved.id});
+      if(pending.state==="pending"){await removePassiveObject(path);await passiveDoc(user.id,"abort",{file_id:reserved.id});}
+     }catch{}
+     throw err;
+    }
+   }
+   if(action==="documentDownload"){
+    const file=await passiveDoc(user.id,"info",{file_id:input.file_id});
+    const path=objectPath(file.path);
+    const result=await call("/storage/v1/object/sign/"+passiveBucket+"/"+path,"POST",{expiresIn:60});
+    const signed=result?.signedURL||result?.signedUrl;
+    if(typeof signed!=="string")fail(502,"Download konnte nicht vorbereitet werden.");
+    const link=new globalThis.URL(signed.startsWith("/object/")?URL+"/storage/v1"+signed:signed,URL);
+    if(link.origin!==new globalThis.URL(URL).origin||link.pathname!=="/storage/v1/object/sign/"+passiveBucket+"/"+path)fail(502,"Ungültiger Download-Link.");
+    link.searchParams.set("download",file.name);return reply({url:link.href,name:file.name});
+   }
+   if(action==="documentRemove"){
+    if(input.confirmed!==true||!uuid(input.file_id))fail(400,"Bitte Löschung bestätigen.");
+    const file=await passiveDoc(user.id,"deletePrepare",{file_id:input.file_id,confirmed:true});
+    await removePassiveObject(file.path);
+    await passiveDoc(user.id,"deleteFinish",{file_id:input.file_id});return reply({ok:true});
+   }
    if(action==="importRow"){
     const result=await call("/rest/v1/rpc/rfe_passive_import_row","POST",{p_actor:user.id,p_input:input});
     if(result?.error)fail(Number(result.status)||400,String(result.error));return reply(result);

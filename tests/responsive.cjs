@@ -46,7 +46,7 @@ async function main(){
    const context=await browser.newContext({viewport:{width:w,height:h},isMobile:touch,hasTouch:touch,deviceScaleFactor:1,serviceWorkers:"block"});
    const page=await context.newPage();await page.addInitScript(()=>{let sub=null;const fakeSub={endpoint:"https://fcm.googleapis.com/fcm/send/mock",toJSON(){return{endpoint:this.endpoint,keys:{p256dh:"A".repeat(87),auth:"A".repeat(22)}}},async unsubscribe(){sub=null;return true}};const reg={pushManager:{async getSubscription(){return sub},async subscribe(){sub=fakeSub;return sub}}};Object.defineProperty(navigator,"serviceWorker",{configurable:true,value:{ready:Promise.resolve(reg),register:async()=>reg}});Object.defineProperty(window,"PushManager",{configurable:true,value:function(){}});Object.defineProperty(window,"Notification",{configurable:true,value:{permission:"granted"}});});let templateSaved=false,instRequested=false,instApproved=false;let invConfirmed=false,invReported=false,invIssued=false,invSaved=false,invBuyReturned=false,invBuyPaid=false;let calendarEnabled=false,calendarHash="",attendanceSaved=false,refreshCalls=0;let pushEnabled=false,pushCats=[],pushTested=false;let locked=false,pending=false,approved=false,responded=false,receipt=false,commented=false,uploaded=false,memberSaved=false,deleted=false,cancelDelete=true,cancelEventDelete=true,cancelPastWarning=true,deletedEvents=new Set(),noticeRead=false,oldNoticeRead=false,annRead=false;page.on("dialog",d=>{if(d.message().startsWith("Termin endgültig löschen")&&cancelEventDelete){cancelEventDelete=false;return d.dismiss()}if(d.message().startsWith("Achtung: Dieser Termin")&&cancelPastWarning){cancelPastWarning=false;return d.dismiss()}if(d.message().startsWith("Mitteilung endgültig löschen")&&cancelDelete){cancelDelete=false;return d.dismiss()}return d.accept()});
    const py=Number(new Intl.DateTimeFormat("en",{timeZone:"Europe/Berlin",year:"numeric"}).format(new Date()));
-   let importCalls=[], loginAccount=fake, passiveRequests=0, passiveColumns=null, passivePayments=[], passiveMembers=[
+   let passiveDocs=[], importCalls=[], loginAccount=fake, passiveRequests=0, passiveColumns=null, passivePayments=[], passiveMembers=[
     {id:"p-1",member_number:1,first_name:"Synthetische",last_name:"Alpha",address:"Teststraße 1",postal_code:"40229",city:"Teststadt",birthday:"1970-01-01",phone:"0123",mobile:"",email:"alpha@example.invalid",joined_date:"2020-01-01",society_id:"s1",society_other:"",annual_fee_cents:2500,membership_status:"passiv",notes:"Testnotiz"},
     {id:"p-2",member_number:2,first_name:"Synthetischer",last_name:"Zeta",annual_fee_cents:2500,membership_status:"verstorben",end_year:py-1,end_month:6}
    ];
@@ -70,6 +70,9 @@ async function main(){
      const input=r.request().postDataJSON();let result={ok:true};
      if(input.action==="me")result={account:loginAccount};
      else if(input.action==="passive.list"){passiveRequests++;result={members:passiveMembers,societies:passiveSocieties,dues:passiveDues,columns:passiveColumns};}
+     else if(input.action==="passive.documentList")result={documents:passiveDocs.filter(d=>d.member_id===input.member_id)};
+     else if(input.action==="passive.documentUpload"){assert.equal(input.mime,"application/pdf");assert.equal(Buffer.from(input.content,"base64").toString(),"%PDF-1.4 test");passiveDocs.push({id:"test-doc",member_id:input.member_id,name:input.name,size_bytes:13,state:"ready",created_at:new Date().toISOString()});}
+     else if(input.action==="passive.documentRemove"){assert.equal(input.confirmed,true);passiveDocs=passiveDocs.filter(d=>d.id!==input.file_id);}
      else if(input.action==="passive.importRow"){importCalls.push(input);result={ok:true,id:"p-import",periods_imported:input.periods.length,periods_unchanged:0};}
      else if(input.action==="passive.preferences"){passiveColumns=input.columns;}
      else if(input.action==="passive.saveMember"){let member={...input,member_number:3,id:input.id||"p-new"};passiveMembers=passiveMembers.filter(x=>x.id!==member.id).concat(member);}
@@ -150,6 +153,12 @@ async function main(){
    await page.locator(".passive-member").first().waitFor();assert.equal(await page.locator(".passive-member").count(),1);await check("passive member list "+w);
    await page.locator("#passive-search").fill("Teststraße");assert.equal(await page.locator(".passive-member").count(),1);await page.locator("#passive-search").fill("wrong");assert.equal(await page.locator(".passive-member").count(),0);await page.locator("#passive-search").clear();
    await page.locator(".passive-member summary").click();await page.getByText("alpha@example.invalid",{exact:true}).waitFor();await check("passive expanded row "+w);
+   await page.locator(".passive-member").getByRole("button",{name:"Dokumente",exact:true}).click();
+   await page.getByText("Noch keine Dokumente hinterlegt.",{exact:true}).waitFor();await check("passive documents empty "+w);
+   await page.locator("#passive-editor input[type=file]").setInputFiles({name:"Test-Beitrittserklarung.pdf",mimeType:"application/pdf",buffer:Buffer.from("%PDF-1.4 test")});
+   await page.locator("#passive-editor").getByRole("button",{name:"Hochladen",exact:true}).click();await page.getByText("Test-Beitrittserklarung.pdf",{exact:true}).waitFor();await check("passive document list "+w);
+   await page.locator("#passive-editor").getByRole("button",{name:"Entfernen",exact:true}).click();await page.getByText("Noch keine Dokumente hinterlegt.",{exact:true}).waitFor();assert.equal(passiveDocs.length,0);
+   await page.locator("#passive-editor").getByRole("button",{name:"← Zurück"}).click();
    await page.locator("#passive-content details.passive-panel summary").click();await page.locator(".passive-column-settings input[value=email]").check();await page.getByRole("button",{name:"Spalten speichern"}).click();await page.locator("#passive-status").filter({hasText:"Spalten gespeichert"}).waitFor();assert.ok(passiveColumns.includes("email"));
    await page.locator(".passive-pay-status[data-status=unknown]").first().click();await page.getByText("Für dieses Jahr sind keine Beitragsdaten vorhanden.",{exact:false}).waitFor();await check("passive absent historic due "+w);
    await page.locator("#passive-editor").getByRole("button",{name:"← Zurück"}).click();

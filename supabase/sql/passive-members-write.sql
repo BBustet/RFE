@@ -108,7 +108,7 @@ begin
  elsif p_action='history' then
   mid:=(p_input->>'id')::uuid;
   return jsonb_build_object('payments',coalesce((select jsonb_agg(to_jsonb(p) order by p.year desc,p.paid_on desc nulls last) from public.rfe_passive_payments p where p.member_id=mid),'[]'::jsonb),
-   'audit',coalesce((select jsonb_agg(to_jsonb(h) order by h.occurred_at desc) from public.rfe_passive_history h where (h.entity='member' and h.entity_id=mid::text) or (h.entity='due' and split_part(h.entity_id,':',1)=mid::text) or (h.entity='payment' and h.current_value->>'member_id'=mid::text)),'[]'::jsonb));
+   'audit',coalesce((select jsonb_agg(to_jsonb(h) order by h.occurred_at desc) from public.rfe_passive_history h where (h.entity='member' and h.entity_id=mid::text) or (h.entity='due' and split_part(h.entity_id,':',1)=mid::text) or (h.entity in ('payment','document') and h.current_value->>'member_id'=mid::text)),'[]'::jsonb));
  end if;
  return jsonb_build_object('error','Unbekannte Aktion.','status',400);
 exception when invalid_text_representation or invalid_datetime_format or datetime_field_overflow or check_violation or not_null_violation or foreign_key_violation or unique_violation or numeric_value_out_of_range then

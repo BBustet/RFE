@@ -104,7 +104,7 @@
   const details=node("details");details.open=expanded.has(m.id);details.addEventListener("toggle",()=>details.open?expanded.add(m.id):expanded.delete(m.id));details.append(node("summary","Stammdaten und Verwaltung"));
   const grid=node("dl",undefined,"passive-detail-grid");for(const [k,l] of columns){const cell=node("div");cell.append(node("dt",l),node("dd",value(m,k)));grid.append(cell)}
   if(m.membership_status!=="passiv"){const cell=node("div");cell.append(node("dt",m.membership_status==="verstorben"?"Sterbedatum":"Austrittsdatum"),node("dd",ending(m)));grid.append(cell)}details.append(grid);
-  actionRow(details).append(btn("Bearbeiten",()=>editMember(m)),btn("Zahlungshistorie",()=>historyEditor(m)));card.append(details);return card
+  actionRow(details).append(btn("Bearbeiten",()=>editMember(m)),btn("Zahlungshistorie",()=>historyEditor(m)),btn("Dokumente",()=>documentsEditor(m)));card.append(details);return card
  }
  function editMember(m={}){const p=editor(m.id?"Mitglied bearbeiten":"Mitglied anlegen"),f=node("form");p.append(f);const g=fields(f);
   const inputs={};for(const [k,l,opts] of [
@@ -129,6 +129,49 @@
    if(st.value!=="passiv"&&precision.value==="day"){[p.end_year,p.end_month,p.end_day]=eD.value.split("-").map(Number)}else if(st.value!=="passiv"&&["year","month"].includes(precision.value)){p.end_year=Number(eY.value);if(precision.value==="month")p.end_month=Number(eM.value)}
    save(f,"saveMember",p,"Mitglied gespeichert.");});
  }
+ async function documentsEditor(m){
+  const p=editor("Dokumente · "+full(m)),g=epoch,content=node("div");p.append(content);
+  const showing=()=>live(g)&&p.contains(content);
+  async function refresh(){
+   content.replaceChildren(node("p","Dokumente werden geladen …"));
+   try{
+    const r=await api("passive.documentList",{member_id:m.id});if(!showing())return;
+    if(!Array.isArray(r.documents))throw Error("Ungültige Serverantwort.");
+    content.replaceChildren();
+    if(!r.documents.length)empty(content,"Noch keine Dokumente hinterlegt.");
+    for(const d of r.documents){
+     const row=node("div",undefined,"passive-row"),info=node("div");info.append(node("strong",d.name),node("div",Math.ceil(d.size_bytes/1024)+" KB · "+new Date(d.created_at).toLocaleDateString("de-DE")+(d.state==="pending"?" · Upload nicht abgeschlossen":""),"event-small"));row.append(info);
+     const actions=actionRow(row);
+     if(d.state==="ready")actions.append(btn("Herunterladen",()=>run(async()=>{
+      const f=await api("passive.documentDownload",{file_id:d.id});if(!showing())return;
+      const link=new globalThis.URL(f.url);if(link.origin!==new globalThis.URL(URL).origin||link.protocol!=="https:"||!link.pathname.startsWith("/storage/v1/object/sign/rfe-passive-documents/"))throw Error("Ungültiger Download-Link.");
+      const a=node("a");a.href=link.href;a.download=d.name;a.rel="noopener noreferrer";document.body.append(a);a.click();a.remove();
+     })));
+     actions.append(btn(d.state==="deleting"?"Löschung abschließen":"Entfernen",()=>{
+      if(!confirm("Dokument endgültig löschen: "+d.name+"?"))return;
+      run(async()=>{await api("passive.documentRemove",{file_id:d.id,confirmed:true});if(showing()){await refresh();notice("Dokument entfernt.")}});
+     }));content.append(row);
+    }
+    const form=node("form");form.append(node("h4","Dokument hinzufügen"),node("p","PDF, JPG, PNG oder WebP · maximal 5 MB je Datei","event-small"));
+    const label=node("label","Datei auswählen","passive-field");const file=node("input");file.type="file";file.accept=".pdf,.jpg,.jpeg,.png,.webp";file.required=true;label.append(file);form.append(label);
+    const upload=node("button","Hochladen","action");upload.type="submit";form.append(upload);content.append(form);
+    form.addEventListener("submit",e=>{e.preventDefault();const f=file.files[0];if(!f)return;
+     run(async()=>{
+      if(!f.size||f.size>5*1024*1024)throw Error("Datei darf maximal 5 MB groß sein.");
+      const ext=f.name.split(".").pop().toLowerCase(),mime={pdf:"application/pdf",jpg:"image/jpeg",jpeg:"image/jpeg",png:"image/png",webp:"image/webp"}[ext];
+      if(!mime||f.type&&f.type!==mime)throw Error("Bitte PDF, JPG, PNG oder WebP verwenden.");
+      const bytes=new Uint8Array(await f.arrayBuffer());let binary="";for(let i=0;i<bytes.length;i+=32768)binary+=String.fromCharCode(...bytes.subarray(i,i+32768));
+      if(!showing())return;await api("passive.documentUpload",{member_id:m.id,name:f.name,mime,content:btoa(binary)});
+      if(showing()){await refresh();notice("Dokument hochgeladen.")}
+     })
+    });
+   }catch(e){if(showing()){content.replaceChildren();notice(e.message,true);content.append(btn("Erneut laden",refresh))}}
+  }
+  async function run(fn){if(busy||!showing())return;busy=true;notice();const control=[...content.querySelectorAll("button,input")];control.forEach(x=>x.disabled=true);
+   try{await fn()}catch(e){if(showing())notice(e.message||"Dokumentaktion fehlgeschlagen.",true)}finally{if(live(g)){busy=false;control.forEach(x=>x.disabled=false)}}
+  }
+  await refresh();
+ }
  async function historyEditor(m){const p=editor("Zahlungshistorie · "+full(m)),g=epoch;const content=node("div");p.append(content);content.append(node("p","Zahlungen werden geladen …"));
   try{const r=await api("passive.history",{id:m.id});if(!live(g)||!p.contains(content))return;content.replaceChildren();
    const dues=data.dues.filter(x=>x.member_id===m.id).sort((a,b)=>b.year-a.year);
@@ -136,7 +179,7 @@
    for(const d of dues){const row=node("div",undefined,"passive-row"),part=node("div");part.append(node("strong",String(d.year)+" · "+(d.status==="bezahlt"?"Bezahlt":"Offen")),node("div",eur(d.paid_cents)+" / "+eur(d.due_cents)+" · Spenden "+eur(d.donation_cents),"event-small"));row.append(part,btn("Öffnen",()=>paymentEditor(m,d.year)));content.append(row)}
    const more=node("div",undefined,"passive-panel");more.append(node("h3","Historisches Beitragsjahr"));const ff=node("form");more.append(ff);const gg=fields(ff),y=field(gg,"Beitragsjahr","historic-year",String(year()-1),{type:"number",min:"1900",max:String(year()),required:true,step:"1"});
    const b=node("button","Beitragsjahr öffnen","secondary-button");b.type="submit";ff.append(b);ff.addEventListener("submit",e=>{e.preventDefault();paymentEditor(m,Number(y.value))});content.append(more);
-   const audit=node("details",undefined,"passive-panel");audit.append(node("summary","Änderungsprotokoll ("+(r.audit||[]).length+")"));for(const h of (r.audit||[])){const row=node("div",undefined,"passive-row");row.append(node("span",new Date(h.occurred_at).toLocaleString("de-DE")),node("strong",({create:"Erfasst",update:"Geändert",void:"Storniert"}[h.operation]||h.operation)+" · "+({member:"Mitglied",due:"Beitrag",payment:"Zahlung"}[h.entity]||h.entity)));audit.append(row)}content.append(audit)
+   const audit=node("details",undefined,"passive-panel");audit.append(node("summary","Änderungsprotokoll ("+(r.audit||[]).length+")"));for(const h of (r.audit||[])){const row=node("div",undefined,"passive-row");row.append(node("span",new Date(h.occurred_at).toLocaleString("de-DE")),node("strong",({create:"Erfasst",update:"Geändert",void:"Storniert"}[h.operation]||h.operation)+" · "+({member:"Mitglied",due:"Beitrag",payment:"Zahlung",document:"Dokument"}[h.entity]||h.entity)));audit.append(row)}content.append(audit)
   }catch(e){if(live(g)&&p.contains(content)){content.replaceChildren();notice(e.message,true)}}
  }
  async function paymentEditor(m,y,payment=null){const d=due(m,y),p=editor(full(m)+" · "+y),stamp=epoch;

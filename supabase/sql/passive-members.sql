@@ -98,11 +98,15 @@ grant execute on function public.rfe_passive_can_manage(uuid) to service_role;
 -- Idempotent current-year charges. Never infer historical dues from an absent payment.
 create function public.rfe_passive_ensure_current_dues() returns void
 language sql security invoker set search_path='' as $$
+ with inserted as (
  insert into public.rfe_passive_dues(member_id,year,due_cents)
  select id,extract(year from (now() at time zone 'Europe/Berlin'))::int,annual_fee_cents
  from public.rfe_passive_members
  where membership_status='passiv' and (joined_date is null or joined_date<=(now() at time zone 'Europe/Berlin')::date)
  on conflict(member_id,year) do nothing
+ returning *)
+ insert into public.rfe_passive_history(actor_id,entity,entity_id,operation,current_value)
+ select null,'due',member_id::text||':'||year::text,'create',to_jsonb(inserted) from inserted
 $$;
 revoke all on function public.rfe_passive_ensure_current_dues() from public,anon,authenticated;
 grant execute on function public.rfe_passive_ensure_current_dues() to service_role;
