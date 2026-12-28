@@ -25,14 +25,14 @@ Stand: 28.12.2026. Abgestimmtes Modul im Mitgliederportal, später separat ausgl
 - [ ] Mitgliedschaftszeiträume und Statuswechsel zwischen aktiv/passiv sauber modellieren; vorhandene Konten niemals automatisch löschen. Vollständige historische Auswertungen und unbekannte Datumsgenauigkeit berücksichtigen.
 - [ ] Regeln für Korrekturen bei mehreren Zahlungen/Spenden, Beitragsänderungen, unbekannten historischen Jahren und Austritten prüfen; auditierbare, transaktionssichere Buchungen.
 - [ ] Private Dokumentenspeicherung mit Zugriffskontrolle, separater Bucket, Dateigrößenbegrenzung und zeitlich begrenztem Download; Backup-Umfang erweitern.
-- [x] Responsive UI integriert: Navigation, Dashboard, Mitgliederliste, Suche/Filter/Spalten, Stammdaten, Archiv, Zahlungserfassung und Korrekturen, Zahlungshistorie, Geburtstage, Gesellschaften, Grundstatistik. Synthetische Browser-Tests bei 320/390/768/1024/1440px erfolgreich (Run 52334124463).\n- [ ] Vollständige historische Statistiken und Wachstumsgrafik, XLSX-Import/Export, PDF-Export sowie Dokumentenverwaltung ergänzen.
+- [x] Responsive UI integriert: Navigation, Dashboard, Mitgliederliste, Suche/Filter/Spalten, Stammdaten, Archiv, Zahlungserfassung und Korrekturen, Zahlungshistorie, Geburtstage, Gesellschaften, Grundstatistik. Synthetische Browser-Tests bei 320/390/768/1024/1440px erfolgreich (Run 52334124463).\n- [x] XLSX-Import mit Blatt-/Kopfzeilenauswahl, Spaltenzuordnung, Vorschau, manueller Duplikatentscheidung und historischen Beiträgen. Atomare Speicherung pro Zeile, bereits vorhandene abweichende Buchungen werden abgelehnt. Datenbanktest erfolgreich (Run 52339547760).\n- [x] XLSX- und PDF-Export für alle oder gefilterte Mitglieder sowie vorhandene Jahresstatistiken; browserseitige Dateiverarbeitung. Responsive- und Download-Tests erfolgreich (Run 52339864520).\n- [ ] Vollständige historische Statistiken und Wachstumsgrafik sowie Dokumentenverwaltung ergänzen.
 - [ ] Sicherheitsaudit, Tests, Pull Request und Freigabe vor Zusammenführung/Deployment.
 
 ## Entwurfsentscheidungen
 Geldwerte in Eurocent (Integer), Jahresbeitrag je Mitglied und Jahr als eigener Datensatz. Teilzahlungen gelten bis zur vollständigen Deckung als offen; freiwillige Mehrbeträge separat. Keine künstliche Vervollständigung ungenauer Daten. Mitgliedsnummern fortlaufend datenbankseitig; Lücken sind zulässig. Keine echten Mitgliederdaten im Git-Repository.
 
 ## Reihenfolge
-1. SQL-Entwürfe prüfen: passive-members.sql, passive-members-write.sql.
+1. SQL-Entwürfe prüfen: passive-members.sql, passive-members-write.sql, passive-members-import.sql.
 2. Rollenzugriffe und fachliche Logik in isolierter Datenbank testen (supabase/tests/passive-members.sql). 
 3. UI integrieren, restliche Funktionen implementieren, anschließend responsive und Sicherheitstests.
 4. Erst dann Migration und Edge-Funktion bereitstellen, UI veröffentlichen.
