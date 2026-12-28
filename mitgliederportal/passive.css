@@ -52,3 +52,7 @@
 @media(max-width:480px){.passive-tabs button{flex:1 1 45%}.passive-metric{padding:10px}.passive-actions>*{flex:1 1 auto}#passive-editor{padding:12px}}
 
 #passive .passive-field[hidden]{display:none!important}
+.passive-import-period{padding:10px 0;border-bottom:1px solid var(--line);align-items:end}
+.passive-import-card{margin-top:8px;overflow-wrap:anywhere}
+.passive-import-card details{margin-top:12px}
+#passive input[type=file]{padding:8px;max-width:100%;overflow:hidden}

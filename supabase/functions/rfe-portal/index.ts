@@ -100,6 +100,10 @@ Deno.serve(async req=>{
   if(typeof input.action==="string"&&input.action.startsWith("passive.")){
    if(!me.is_admin&&!me.roles.includes("vorstand"))fail(403,"Keine Berechtigung.");
    const action=input.action.slice(8);
+   if(action==="importRow"){
+    const result=await call("/rest/v1/rpc/rfe_passive_import_row","POST",{p_actor:user.id,p_input:input});
+    if(result?.error)fail(Number(result.status)||400,String(result.error));return reply(result);
+   }
    const writes=["saveMember","saveSociety","saveDue","savePayment","voidPayment","preferences","history"];
    if(action!=="list"&&!writes.includes(action))fail(400,"Unbekannte Aktion.");
    const rpc=action==="list"?"rfe_passive_api":"rfe_passive_write_api";
