@@ -43,7 +43,7 @@
   }catch(e){if(live(g)){data=null;el("passive-content").replaceChildren();notice(e.message||"Mitglieder konnten nicht geladen werden.",true)}return false}
  }
  async function save(form,action,payload,success,after){if(busy||!opened||!form.reportValidity())return;const g=epoch;busy=true;const buttons=[...form.querySelectorAll("button")];buttons.forEach(b=>b.disabled=true);notice();
-  try{await api("passive."+action,payload);if(!live(g))return;if(await load()&&live(g)){hideEditor();notice(success);if(after)await after();}}
+  try{await api("passive."+action,payload);if(!live(g))return;const refreshed=await load();if(!live(g))return;hideEditor();if(refreshed){notice(success);if(after)await after();}else notice(success+" Daten konnten nicht erneut geladen werden. Bitte aktualisieren.",true);}
   catch(e){if(live(g))notice(e.message||"Speichern fehlgeschlagen.",true)}
   finally{if(live(g)){busy=false;buttons.forEach(b=>b.disabled=false)}}
  }
@@ -97,7 +97,7 @@
  function memberCard(m){const card=node("article",undefined,"passive-member"),top=node("div",undefined,"passive-member-main");
   const n=node("div");n.append(node("div",full(m),"passive-member-name"),node("div",m.membership_status==="passiv"?"Passives Mitglied":statuses[m.membership_status]+" · "+ending(m),"passive-member-meta"));top.append(n);
   const years=node("div",undefined,"passive-years");
-  for(let y=year();y>=year()-2;y--){const d=due(m,y),status=d?.status||"unknown";const button=btn(String(y),()=>paymentEditor(m,y),"passive-pay-status");button.dataset.status=status;button.append(node("span",status==="bezahlt"?"Bezahlt":status==="offen"?"Offen":"Keine Daten"));button.setAttribute("aria-label",full(m)+", "+y+": "+(status==="unknown"?"Keine Beitragsdaten":status)+(status==="offen"?", Zahlung erfassen":""));years.append(button)}top.append(years);
+  for(let y=year();y>=year()-2;y--){const d=due(m,y),outside=!d&&((m.joined_date&&y<Number(m.joined_date.slice(0,4)))||(m.membership_status!=="passiv"&&m.end_year&&y>Number(m.end_year))),status=d?.status||(outside?"outside":"unknown");const button=btn(String(y),()=>paymentEditor(m,y),"passive-pay-status");button.dataset.status=status;button.disabled=!!outside;button.append(node("span",status==="bezahlt"?"Bezahlt":status==="offen"?"Offen":outside?"Kein Mitglied":"Keine Daten"));button.setAttribute("aria-label",full(m)+", "+y+": "+(outside?"Kein Mitglied":status==="unknown"?"Keine Beitragsdaten":status)+(status==="offen"?", Zahlung erfassen":""));years.append(button)}top.append(years);
   const preferred=Array.isArray(data.columns)?data.columns:defaultColumns;
   const preview=node("div",undefined,"passive-preview");for(const [k,l] of columns.filter(([k])=>preferred.includes(k))){const part=node("div");part.append(node("small",l),node("span",value(m,k)));preview.append(part)}if(preview.childElementCount)top.append(preview);card.append(top);
   const details=node("details");details.open=expanded.has(m.id);details.addEventListener("toggle",()=>details.open?expanded.add(m.id):expanded.delete(m.id));details.append(node("summary","Stammdaten und Verwaltung"));

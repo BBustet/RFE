@@ -50,3 +50,5 @@
 .passive-status-error{color:#bc4545;font-weight:650}
 @media(min-width:700px){.passive-member-main{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center}.passive-preview{grid-column:1/-1}.passive-tabs button{flex:0 1 auto}}
 @media(max-width:480px){.passive-tabs button{flex:1 1 45%}.passive-metric{padding:10px}.passive-actions>*{flex:1 1 auto}#passive-editor{padding:12px}}
+
+#passive .passive-field[hidden]{display:none!important}
