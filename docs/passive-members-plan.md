@@ -20,12 +20,12 @@ Stand: 28.12.2026. Abgestimmtes Modul im Mitgliederportal, später separat ausgl
 - [x] Entwurf für CRUD ohne Löschung von Historie, Zahlungskorrektur, getrennte Spendenbeträge, Einstellungen und Read-API.
 - [x] API-Routing auf Entwicklungszweig; keine Live-Bereitstellung.
 - [x] Synthetische SQL-Testdatei für Zugriffsgrants, RLS, unbekannten Akteur, doppelte Jahresanlage und ungenaue Enddaten.
-- [ ] SQL ausführen und testen in isolierter Testdatenbank; synthetische Vorstands-, Admin- und Normalnutzer mit gültiger Session prüfen. Keine echten Mitgliedsdaten in Tests.
+- [x] SQL-Schema und Rollen-/Zahlungslogik in temporärem PostgreSQL 17 mit synthetischen Konten ausgeführt; CI erfolgreich (Run 52334413834).\n- [ ] Ende-zu-Ende-Sitzungsprüfung gegen eine isolierte Supabase-Instanz; keine echten Mitgliedsdaten in Tests.
 - [ ] Automatischen Jahreswechsel (Cron) ergänzen und testen; aktuelle Lese-API stellt die Beiträge idempotent bei Zugriff sicher.
 - [ ] Mitgliedschaftszeiträume und Statuswechsel zwischen aktiv/passiv sauber modellieren; vorhandene Konten niemals automatisch löschen. Vollständige historische Auswertungen und unbekannte Datumsgenauigkeit berücksichtigen.
 - [ ] Regeln für Korrekturen bei mehreren Zahlungen/Spenden, Beitragsänderungen, unbekannten historischen Jahren und Austritten prüfen; auditierbare, transaktionssichere Buchungen.
 - [ ] Private Dokumentenspeicherung mit Zugriffskontrolle, separater Bucket, Dateigrößenbegrenzung und zeitlich begrenztem Download; Backup-Umfang erweitern.
-- [ ] Responsive UI mit eigenständigen Modulkomponenten, Imports, Exporten, Statistiken und Tests bei 320/390/768/1024/1440px.
+- [x] Responsive UI integriert: Navigation, Dashboard, Mitgliederliste, Suche/Filter/Spalten, Stammdaten, Archiv, Zahlungserfassung und Korrekturen, Zahlungshistorie, Geburtstage, Gesellschaften, Grundstatistik. Synthetische Browser-Tests bei 320/390/768/1024/1440px erfolgreich (Run 52334124463).\n- [ ] Vollständige historische Statistiken und Wachstumsgrafik, XLSX-Import/Export, PDF-Export sowie Dokumentenverwaltung ergänzen.
 - [ ] Sicherheitsaudit, Tests, Pull Request und Freigabe vor Zusammenführung/Deployment.
 
 ## Entwurfsentscheidungen
