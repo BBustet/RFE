@@ -18,7 +18,13 @@
  const live=g=>g===epoch&&opened&&allowed(account);
  function notice(value="",error=false){for(const x of [el("passive-status"),el("passive-dialog-status")].filter(Boolean)){x.textContent=value;x.classList.toggle("passive-status-error",error)}}
  function society(m){return data?.societies.find(x=>x.id===m.society_id)?.name||m.society_other||"–"}
- function value(m,k){if(k==="society")return society(m);if(k==="birthday"||k==="joined_date")return date(m[k]);if(k==="annual_fee_cents")return eur(m[k]);if(k==="membership_status")return statuses[m[k]]||"–";return String(m[k]??"").trim()||"–"}
+ const joinedYear=m=>m.joined_date?Number(m.joined_date.slice(0,4)):Number(m.joined_year)||null;
+ const partialIso=(d,y,m)=>d||(y?String(y)+(m?"-"+String(m).padStart(2,"0"):""):"");
+ const joinedIso=m=>partialIso(m.joined_date,m.joined_year,m.joined_month);
+ const periodIso=p=>partialIso(p.started_on,p.start_year,p.start_month);
+ const periodYear=p=>p.started_on?Number(p.started_on.slice(0,4)):Number(p.start_year)||null;
+ function partialLabel(d,y,m){return d?date(d):y?(m?new Intl.DateTimeFormat("de-DE",{month:"long",year:"numeric",timeZone:"UTC"}).format(new Date(Date.UTC(y,m-1,1))):String(y)):"–"}
+ function value(m,k){if(k==="society")return society(m);if(k==="birthday")return date(m[k]);if(k==="joined_date")return partialLabel(m.joined_date,m.joined_year,m.joined_month);if(k==="annual_fee_cents")return eur(m[k]);if(k==="membership_status")return statuses[m[k]]||"–";return String(m[k]??"").trim()||"–"}
  function ending(m){if(!m.end_year)return "Unbekannt";if(!m.end_month)return String(m.end_year);if(!m.end_day)return new Intl.DateTimeFormat("de-DE",{month:"long",year:"numeric",timeZone:"UTC"}).format(new Date(Date.UTC(m.end_year,m.end_month-1,1)));return date([m.end_year,String(m.end_month).padStart(2,"0"),String(m.end_day).padStart(2,"0")].join("-"))}
  const due=(m,y)=>data?.dues.find(d=>d.member_id===m.id&&Number(d.year)===Number(y));
  const full=m=>m.first_name+" "+m.last_name;
@@ -79,7 +85,7 @@
  function filtered(archive){const q=filter.q.trim().toLocaleLowerCase("de");return data.members.filter(m=>{
   if(archive?(m.membership_status==="passiv"):(m.membership_status!=="passiv"))return false;
   if(filter.society&&society(m)!==filter.society)return false;
-  if(filter.entry&&!String(m.joined_date||"").startsWith(filter.entry))return false;
+  if(filter.entry&&String(joinedYear(m)||"")!==filter.entry)return false;
   if(archive&&filter.status&&m.membership_status!==filter.status)return false;
   if(filter.payment&&((due(m,filter.paymentYear)?.status||"unknown")!==filter.payment))return false;
   const blob=[full(m),...Object.values(m),society(m),statuses[m.membership_status],ending(m)].join(" ").toLocaleLowerCase("de");
@@ -95,7 +101,7 @@
   const filterBox=node("details",undefined,"passive-panel passive-filter-box");filterBox.open=filtersOpen;filterBox.addEventListener("toggle",()=>filtersOpen=filterBox.open);const filterHeading=node("summary","Filter und Spalten");filterBox.append(filterHeading);body.append(filterBox);
   const fs=fields(filterBox);
   const societies=[...new Set(data.members.map(society))].sort((a,b)=>a.localeCompare(b,"de"));
-  const ys=[...new Set(data.members.map(m=>m.joined_date?.slice(0,4)).filter(Boolean))].sort().reverse();
+  const ys=[...new Set(data.members.map(m=>String(joinedYear(m)||"")).filter(Boolean))].sort().reverse();
   const sels=[["society","Gesellschaft",[["","Alle"],...societies.map(s=>[s,s])]],["entry","Eintrittsjahr",[["","Alle"],...ys.map(s=>[s,s])]],["paymentYear","Beitragsjahr",[0,1,2].map(n=>[String(year()-n),String(year()-n)])],["payment","Zahlungsstatus",[["","Alle"],["offen","Offen"],["bezahlt","Bezahlt"],["unknown","Keine Beitragsdaten"]]]];
   if(archive)sels.push(["status","Mitgliedsstatus",[["","Alle"],["ausgetreten","Ausgetreten"],["verstorben","Verstorben"],["aktiv","Wechsel zu aktiv"]]]);
   const count=node("p","","event-small"),list=node("div",undefined,"passive-member-list");count.setAttribute("role","status");
@@ -123,11 +129,11 @@
   if(m.membership_status==="passiv")menus.append(btn("Zu aktiv wechseln",()=>transferToActive(m)));
   if(m.membership_status==="aktiv")menus.append(btn("Zu passiv wechseln",()=>transferFromActive(m.linked_account_id)));more.append(menus);actions.append(more);card.append(details);return card
  }
- function periodsOf(m){return Array.isArray(data.periods)?data.periods.filter(p=>p.member_id===m.id):[{member_id:m.id,started_on:m.joined_date,closed:m.membership_status!=="passiv",end_reason:m.membership_status==="passiv"?null:m.membership_status,end_year:m.end_year,end_month:m.end_month,end_day:m.end_day,source:"initial",society_id:m.society_id,society_other:m.society_other}]}
- function possibleYear(m,y){return periodsOf(m).some(p=>(!p.started_on||Number(p.started_on.slice(0,4))<=y)&&(!p.end_year||Number(p.end_year)>=y))}
+ function periodsOf(m){return Array.isArray(data.periods)?data.periods.filter(p=>p.member_id===m.id):[{member_id:m.id,started_on:m.passive_start_date||m.joined_date,start_year:m.passive_start_date?null:m.joined_year,start_month:m.passive_start_date?null:m.joined_month,closed:m.membership_status!=="passiv",end_reason:m.membership_status==="passiv"?null:m.membership_status,end_year:m.end_year,end_month:m.end_month,end_day:m.end_day,source:"initial",society_id:m.society_id,society_other:m.society_other}]}
+ function possibleYear(m,y){return periodsOf(m).some(p=>(!periodYear(p)||periodYear(p)<=y)&&(!p.end_year||Number(p.end_year)>=y))}
  function periodEditor(m){const p=editor("Mitgliedschaftsverlauf · "+full(m)),rows=periodsOf(m).slice().reverse();
   if(!rows.length)empty(p,"Keine Mitgliedschaftszeiträume erfasst.");
-  for(const ep of rows){const r=node("div",undefined,"passive-row"),info=node("div");info.append(node("strong",(ep.started_on?date(ep.started_on):"Beginn unbekannt")+" – "+(ep.closed?ending(ep):"heute")),node("p",ep.closed?(statuses[ep.end_reason]||"Beendet"):"Passiv · laufend","event-small"));r.append(info);p.append(r)}
+  for(const ep of rows){const r=node("div",undefined,"passive-row"),info=node("div");info.append(node("strong",(periodIso(ep)?partialLabel(ep.started_on,ep.start_year,ep.start_month):"Beginn unbekannt")+" – "+(ep.closed?ending(ep):"heute")),node("p",ep.closed?(statuses[ep.end_reason]||"Beendet"):"Passiv · laufend","event-small"));r.append(info);p.append(r)}
  }
  async function transferToActive(m){const p=editor("Zu aktiv wechseln · "+full(m)),g=epoch,root=node("div");p.append(root);root.append(node("p","Konten werden geladen …"));
   try{const r=await api("passive.toActiveCandidates",{member_id:m.id});if(!live(g)||!p.contains(root))return;root.replaceChildren();
@@ -155,8 +161,14 @@
  }
  function editMember(m={}){const p=editor(m.id?"Mitglied bearbeiten":"Mitglied anlegen"),f=node("form");p.append(f);const g=fields(f),advanced=node("details",undefined,"passive-panel passive-member-advanced");advanced.append(node("summary","Weitere Stammdaten und Mitgliedsstatus"));f.append(advanced);const ag=fields(advanced);
   const inputs={};for(const [k,l,opts] of [
-   ["first_name","Vorname",{required:true,maxLength:100}],["last_name","Nachname",{required:true,maxLength:100}],["address","Anschrift",{maxLength:250}],["postal_code","PLZ",{maxLength:20}],["city","Ort",{maxLength:100}],["birthday","Geburtstag",{type:"date",max:today()}],["phone","Telefon",{type:"tel",maxLength:80}],["mobile","Mobil",{type:"tel",maxLength:80}],["email","E-Mail",{type:"email",maxLength:254}],["joined_date","Eintritt bei RFE",{type:"date",max:today()}]
+   ["first_name","Vorname",{required:true,maxLength:100}],["last_name","Nachname",{required:true,maxLength:100}],["address","Anschrift",{maxLength:250}],["postal_code","PLZ",{maxLength:20}],["city","Ort",{maxLength:100}],["birthday","Geburtstag",{type:"date",max:today()}],["phone","Telefon",{type:"tel",maxLength:80}],["mobile","Mobil",{type:"tel",maxLength:80}],["email","E-Mail",{type:"email",maxLength:254}]
   ])inputs[k]=field(["first_name","last_name","joined_date"].includes(k)?g:ag,l,k,m[k]||"",opts);
+  const jP=field(g,"Eintritt bei RFE – Genauigkeit","joined_precision",m.joined_date?"day":m.joined_month?"month":m.joined_year?"year":"unknown",{choices:[["unknown","Unbekannt"],["year","Nur Jahr"],["month","Monat und Jahr"],["day","Genaues Datum"]]});
+  const jY=field(g,"Eintrittsjahr","joined_year",m.joined_year||"",{type:"number",min:"1900",max:String(year()),step:"1"});
+  const jM=field(g,"Eintrittsmonat","joined_month",m.joined_month?String(m.joined_month):"",{choices:[["","Bitte wählen"],...Array.from({length:12},(_,i)=>[String(i+1),new Intl.DateTimeFormat("de-DE",{month:"long",timeZone:"UTC"}).format(new Date(Date.UTC(2020,i,1)))])]});
+  const jD=field(g,"Eintritt bei RFE","joined_date",m.joined_date||"",{type:"date",max:today()});
+  function syncJoin(){for(const [x,show] of [[jY,["year","month"].includes(jP.value)],[jM,jP.value==="month"],[jD,jP.value==="day"]]){x.parentElement.hidden=!show;x.required=show;x.disabled=!show}}
+  jP.addEventListener("change",syncJoin);syncJoin();
   if(!m.id||(periodsOf(m).length===1&&periodsOf(m)[0].source==="initial")){
    inputs.passive_start_date=field(ag,"Beginn passiv (falls abweichend)","passive_start_date",m.passive_start_date||"",{type:"date",max:today()});
   }
@@ -177,6 +189,7 @@
   const submit=node("button","Speichern","action");submit.type="submit";actionRow(f).append(submit,btn("Abbrechen",()=>{if(!busy){hideEditor();render()}}));
   f.addEventListener("submit",e=>{e.preventDefault();const p={id:m.id||null,society_id:s.value==="other"?"":s.value,society_other:s.value==="other"?other.value.trim():"",annual_fee_cents:Math.round(Number(fee.value)*100),membership_status:st.value,notes:notes.value};
    for(const [k,v] of Object.entries(inputs))p[k]=v.value.trim();
+   p.joined_date=jP.value==="day"?jD.value:null;p.joined_year=["year","month"].includes(jP.value)?Number(jY.value):null;p.joined_month=jP.value==="month"?Number(jM.value):null;
    if(st.value!=="passiv"&&precision.value==="day"){[p.end_year,p.end_month,p.end_day]=eD.value.split("-").map(Number)}else if(st.value!=="passiv"&&["year","month"].includes(precision.value)){p.end_year=Number(eY.value);if(precision.value==="month")p.end_month=Number(eM.value)}
    save(f,"saveMember",p,"Mitglied gespeichert.");});
  }
@@ -256,7 +269,7 @@
   for(const m of ms){const age=y-Number(m.birthday.slice(0,4)),row=node("div",undefined,"passive-row"),v=node("div");v.append(node("strong",full(m)),node("p",date(m.birthday).slice(0,6)+" · "+age+" Jahre"+(age>0&&age%10===0?" · Runder Geburtstag":""),"event-small"));row.append(v,btn("Bearbeiten",()=>editMember(m)));body.append(row)}
  }
  function allYears(){
-  const observed=[year(),...data.dues.map(d=>Number(d.year)),...data.members.flatMap(m=>periodsOf(m).flatMap(p=>[p.started_on?Number(p.started_on.slice(0,4)):null,Number(p.end_year)||null]))].filter(y=>y>=1900&&y<=year());
+  const observed=[year(),...data.dues.map(d=>Number(d.year)),...data.members.flatMap(m=>periodsOf(m).flatMap(p=>[periodYear(p),Number(p.end_year)||null]))].filter(y=>y>=1900&&y<=year());
   const first=Math.min(...observed);return Array.from({length:year()-first+1},(_,i)=>year()-i)
  }
  function yearStatistics(y){
@@ -264,10 +277,10 @@
   for(const m of data.members){
    const ps=periodsOf(m);let best=null,possible=false;
    for(const p of ps){
-    const sy=p.started_on?Number(p.started_on.slice(0,4)):null,ey=Number(p.end_year)||null;
+    const sy=periodYear(p),ey=Number(p.end_year)||null;
     if(sy===y){entries++;if(p.source!=="initial")returns++}
     if(ey===y){if(p.end_reason==="ausgetreten")departures++;else if(p.end_reason==="verstorben")deaths++;else if(p.end_reason==="aktiv")transfers++}
-    if(p.started_on&&p.started_on>cutoff||ey&&ey<y)continue;
+    if(periodIso(p)&&periodIso(p)>cutoff||ey&&ey<y)continue;
     if(p.closed){
      if(ey===y){
       // For historical years even a year-only end date is known to be on/before Dec 31.
@@ -275,7 +288,7 @@
      }
      if(!ey){possible=true;continue}
     }
-    if(!p.started_on&&y!==year()){possible=true;continue}
+    if(!periodYear(p)&&y!==year()){possible=true;continue}
     if(!p.closed&&y===year()&&m.membership_status!=="passiv"){possible=true;continue}
     if(!best||Number(p.episode_number||0)>Number(best.episode_number||0))best=p;
    }
@@ -315,11 +328,11 @@
   const p=editor("Excel-Import"),root=node("div");p.append(root);const g=epoch,ctx={get data(){return data},live:()=>live(g)&&p.contains(root)&&!p.hidden,notice,lock:()=>{if(busy||!live(g))return false;busy=true;return true},unlock:()=>{if(live(g))busy=false},write:payload=>api("passive.importRow",payload),reload:load};rfePassiveImport.start(root,ctx)
  }
  const exportColumns=[["member_number","Mitgliedsnummer"],["first_name","Vorname"],["last_name","Nachname"],...columns.filter(([k])=>k!=="member_number"),["passive_start_date","Expliziter Beginn der letzten passiven Phase"],["end","Austritts-/Sterbe-/Wechseldatum"]];
- function exportValue(m,k){if(k==="end")return m.membership_status==="passiv"?"":m.end_year?[m.end_year,m.end_month?String(m.end_month).padStart(2,"0"):null,m.end_day?String(m.end_day).padStart(2,"0"):null].filter(Boolean).join("-"):"";if(k==="society")return society(m)==="–"?"":society(m);if(k==="annual_fee_cents")return Number(m[k]||0)/100;if(k==="membership_status")return statuses[m[k]]||"";return m[k]??""}
+ function exportValue(m,k){if(k==="joined_date")return joinedIso(m);if(k==="end")return m.membership_status==="passiv"?"":m.end_year?[m.end_year,m.end_month?String(m.end_month).padStart(2,"0"):null,m.end_day?String(m.end_day).padStart(2,"0"):null].filter(Boolean).join("-"):"";if(k==="society")return society(m)==="–"?"":society(m);if(k==="annual_fee_cents")return Number(m[k]||0)/100;if(k==="membership_status")return statuses[m[k]]||"";return m[k]??""}
  function exportMembers(rows){
   const ids=new Set(rows.map(m=>m.id)),lookup=new Map(rows.map(m=>[m.id,m])),years=[year(),year()-1,year()-2];
   return [{name:"Mitglieder",rows:[[...exportColumns.map(([k,l])=>k==="annual_fee_cents"?"Jahresbeitrag (€)":l),...years.map(y=>y+" Status")],...rows.map(m=>[...exportColumns.map(([k])=>exportValue(m,k)),...years.map(y=>due(m,y)?.status==="bezahlt"?"Bezahlt":due(m,y)?.status==="offen"?"Offen":"")])]},
-  {name:"Beiträge",rows:[["Mitgliedsnummer","Vorname","Nachname","Beitragsjahr","Sollbetrag (€)","Beitragszahlung (€)","Spende (€)","Zahlungsstatus"],...data.dues.filter(d=>ids.has(d.member_id)).sort((a,b)=>a.year-b.year).map(d=>{const m=lookup.get(d.member_id);return [m.member_number,m.first_name,m.last_name,d.year,d.due_cents/100,d.paid_cents/100,d.donation_cents/100,d.status==="bezahlt"?"Bezahlt":"Offen"]})]}, {name:"Mitgliedschaftsverlauf",rows:[["Mitgliedsnummer","Vorname","Nachname","Beginn","Ende","Grund"],...rows.flatMap(m=>periodsOf(m).map(p=>[m.member_number,m.first_name,m.last_name,p.started_on||"",p.closed?ending(p):"",p.closed?statuses[p.end_reason]:"Passiv"]))]}]
+  {name:"Beiträge",rows:[["Mitgliedsnummer","Vorname","Nachname","Beitragsjahr","Sollbetrag (€)","Beitragszahlung (€)","Spende (€)","Zahlungsstatus"],...data.dues.filter(d=>ids.has(d.member_id)).sort((a,b)=>a.year-b.year).map(d=>{const m=lookup.get(d.member_id);return [m.member_number,m.first_name,m.last_name,d.year,d.due_cents/100,d.paid_cents/100,d.donation_cents/100,d.status==="bezahlt"?"Bezahlt":"Offen"]})]}, {name:"Mitgliedschaftsverlauf",rows:[["Mitgliedsnummer","Vorname","Nachname","Beginn","Ende","Grund"],...rows.flatMap(m=>periodsOf(m).map(p=>[m.member_number,m.first_name,m.last_name,periodIso(p),p.closed?ending(p):"",p.closed?statuses[p.end_reason]:"Passiv"]))]}]
  }
  function memberBlocks(rows){return rows.map(m=>({title:"Nr. "+m.member_number+" · "+full(m),lines:[...exportColumns.filter(([k])=>!["member_number","first_name","last_name"].includes(k)).map(([k,l])=>l+": "+(k==="annual_fee_cents"?eur(m[k]):k==="end"?ending(m):value(m,k))).filter(l=>!l.endsWith("–")&&!l.endsWith("Unbekannt")), ...[year(),year()-1,year()-2].map(y=>{const d=due(m,y);return y+": "+(d?d.status+" · "+eur(d.paid_cents)+" / "+eur(d.due_cents)+" · Spende "+eur(d.donation_cents):"Keine Beitragsdaten")})]}))}
  function exportEditor(rows,label){const p=editor("Mitglieder exportieren");rows=[...rows].sort((a,b)=>a.last_name.localeCompare(b.last_name,"de")||a.first_name.localeCompare(b.first_name,"de"));p.append(node("p",label+" · "+rows.length+" Datensätze"),node("p","Die Dateien enthalten personenbezogene Daten und sind vertraulich zu behandeln. Excel enthält alle erfassten Beitragsjahre, PDF die letzten drei.","event-small"));const actions=actionRow(p);actions.append(btn("Excel (.xlsx) herunterladen",()=>fileDownload(async()=>rfePassiveFiles.xlsx(exportMembers(rows)),"RFE-Passive-Mitglieder.xlsx"),"action"),btn("PDF herunterladen",()=>fileDownload(()=>rfePassiveFiles.pdf("RFE – Passive Mitglieder",memberBlocks(rows)),"RFE-Passive-Mitglieder.pdf")))}
