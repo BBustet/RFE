@@ -130,7 +130,23 @@
   const actions=actionRow(details);if(m.membership_status!=="aktiv")actions.append(btn("Bearbeiten",()=>editMember(m),"action"));
   const more=node("details",undefined,"passive-more");more.append(node("summary","Weitere Aktionen"));const menus=node("div",undefined,"passive-more-actions");menus.append(btn("Zahlungshistorie",()=>historyEditor(m)),btn("Dokumente",()=>documentsEditor(m)),btn("Mitgliedschaftsverlauf",()=>periodEditor(m)));
   if(m.membership_status==="passiv")menus.append(btn("Zu aktiv wechseln",()=>transferToActive(m)));
-  if(m.membership_status==="aktiv")menus.append(btn("Zu passiv wechseln",()=>transferFromActive(m.linked_account_id)));more.append(menus);actions.append(more);card.append(details);return card
+  if(m.membership_status==="aktiv")menus.append(btn("Zu passiv wechseln",()=>transferFromActive(m.linked_account_id)));
+  if(account?.is_admin&&m.membership_status!=="aktiv")menus.append(btn("Fehleintrag endgültig löschen",()=>deleteMistakeEditor(m),"secondary-button danger-button"));more.append(menus);actions.append(more);card.append(details);return card
+ }
+ async function deleteMistakeEditor(m){
+  if(!account?.is_admin)return;
+  const p=editor("Fehleintrag löschen · "+full(m)),g=epoch,root=node("div");p.append(root);root.append(node("p","Löschbarkeit wird geprüft …"));
+  try{
+   const r=await api("passive.deleteMistakeCheck",{member_id:m.id});
+   if(!live(g)||!p.contains(root))return;
+   if(!r?.eligible)throw Error("Der Eintrag kann nicht gelöscht werden.");
+   root.replaceChildren(node("p","Nur verwenden, wenn diese Person nie passives Mitglied war. Stammdaten, offene Sollbeiträge und die zugehörige Historie werden unwiderruflich gelöscht. Die Mitgliedsnummer wird nicht erneut vergeben."));
+   const form=node("form"),lab=node("label","Ich bestätige, dass diese Person nie passives Mitglied war.","passive-field");const cb=node("input");cb.type="checkbox";cb.required=true;cb.id="passive-confirm-mistake";lab.htmlFor=cb.id;lab.prepend(cb);form.append(lab);
+   const submit=node("button","Endgültig löschen","secondary-button danger-button");submit.type="submit";submit.disabled=true;
+   cb.addEventListener("change",()=>submit.disabled=!cb.checked);
+   actionRow(form).append(submit,btn("Abbrechen",()=>{hideEditor();render()}));root.append(form);
+   form.addEventListener("submit",e=>{e.preventDefault();if(cb.checked)save(form,"deleteMistake",{member_id:m.id,confirmed:true},"Fehleintrag endgültig gelöscht.",()=>expanded.delete(m.id))});
+  }catch(e){if(live(g)&&p.contains(root)){root.replaceChildren(node("p",e.message||"Löschbarkeit konnte nicht geprüft werden.","passive-status-error"));}}
  }
  function periodsOf(m){return Array.isArray(data.periods)?data.periods.filter(p=>p.member_id===m.id):[{member_id:m.id,started_on:m.passive_start_date||m.joined_date,start_year:m.passive_start_date?null:m.joined_year,start_month:m.passive_start_date?null:m.joined_month,closed:m.membership_status!=="passiv",end_reason:m.membership_status==="passiv"?null:m.membership_status,end_year:m.end_year,end_month:m.end_month,end_day:m.end_day,source:"initial",society_id:m.society_id,society_other:m.society_other}]}
  function possibleYear(m,y){return periodsOf(m).some(p=>(!periodYear(p)||periodYear(p)<=y)&&(!p.end_year||Number(p.end_year)>=y))}

@@ -36,12 +36,13 @@ async function check(status,action,body={},auth=token()){
 await check(401,"passive.list",{},"");
 loggedIn=false;await check(401,"passive.list");loggedIn=true;
 await check(401,"passive.list",{},token(board));await check(401,"passive.list",{},token(actor,"bad-session"));
-for(const a of ["list","history","saveMember","saveDue","savePayment","voidPayment","saveSociety","preferences","importRow","documentList","documentUpload","documentDownload","documentRemove","toActiveCandidates","toPassiveCandidates","toActive","toPassive"])await check(403,"passive."+a,{p_actor:board,roles:["vorstand"],is_admin:true});
+for(const a of ["list","history","saveMember","saveDue","savePayment","voidPayment","saveSociety","preferences","importRow","documentList","documentUpload","documentDownload","documentRemove","toActiveCandidates","toPassiveCandidates","toActive","toPassive","deleteMistakeCheck","deleteMistake"])await check(403,"passive."+a,{p_actor:board,roles:["vorstand"],is_admin:true});
 assert.equal(rpcCalls.length,0);assert.equal(storageCalls.length,0);
 actor=board;role=["vorstand"];active=false;await check(403,"passive.list");active=true;
 validSession=false;await check(401,"passive.list");validSession=true;
 passwordChange=true;await check(403,"passive.list");passwordChange=false;
 await check(200,"passive.list",{p_actor:ordinary});await check(200,"passive.saveMember");await check(200,"passive.importRow");await check(200,"passive.toActiveCandidates");
+await check(403,"passive.deleteMistakeCheck",{member_id:member});await check(403,"passive.deleteMistake",{member_id:member,confirmed:true,is_admin:true});
 await check(400,"passive.unknown");await check(413,"passive.saveMember",{notes:"a".repeat(15000)});
 const pdf=Buffer.from("%PDF-1.4 test").toString("base64");
 await check(400,"passive.documentUpload",{name:"bad/filename.pdf",mime:"application/pdf",content:pdf,member_id:member});
@@ -53,4 +54,5 @@ signedOrigin="https://invalid.example";await check(502,"passive.documentDownload
 const link=await check(200,"passive.documentDownload",{file_id:file});assert.equal(new URL(link.url).searchParams.get("download"),"test.pdf");
 await check(400,"passive.documentRemove",{file_id:file});await check(200,"passive.documentRemove",{file_id:file,confirmed:true});
 role=["aktiv"];isAdmin=true;await check(200,"passive.list");
+await check(400,"passive.deleteMistake",{member_id:member});await check(200,"passive.deleteMistakeCheck",{member_id:member});assert.equal(rpcCalls.at(-1).body.p_confirmed,false);await check(200,"passive.deleteMistake",{member_id:member,confirmed:true});assert.equal(rpcCalls.at(-1).body.p_confirmed,true);
 console.log("PASS: edge handler authorization, actor binding, input validation and private Storage routing (mock backend)");

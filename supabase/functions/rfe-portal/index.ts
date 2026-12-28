@@ -108,6 +108,12 @@ Deno.serve(async req=>{
   if(typeof input.action==="string"&&input.action.startsWith("passive.")){
    if(!me.is_admin&&!me.roles.includes("vorstand"))fail(403,"Keine Berechtigung.");
    const action=input.action.slice(8);
+   if(action==="deleteMistakeCheck"||action==="deleteMistake"){
+    if(!me.is_admin)fail(403,"Nur Administratoren dürfen Fehleinträge löschen.");
+    if(!uuid(input.member_id)||(action==="deleteMistake"&&input.confirmed!==true))fail(400,"Bitte Mitglied und endgültige Löschung bestätigen.");
+    const result=await call("/rest/v1/rpc/rfe_passive_delete_mistake","POST",{p_actor:user.id,p_member:input.member_id,p_confirmed:action==="deleteMistake"});
+    if(result?.error)fail(Number(result.status)||400,String(result.error));return reply(result);
+   }
    if(["toPassiveCandidates","toActiveCandidates","toPassivePreview","toPassive","toActive"].includes(action)){
     const result=await call("/rest/v1/rpc/rfe_passive_transfer_api","POST",{p_actor:user.id,p_action:action,p_input:input});
     if(result?.error)fail(Number(result.status)||400,String(result.error));return reply(result);

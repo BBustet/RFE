@@ -49,11 +49,13 @@ jobs:
             -f supabase/sql/passive-members-transfer.sql \
             -f supabase/sql/passive-members-joined-precision.sql \
             -f supabase/sql/passive-members-documents.sql \
+            -f supabase/sql/passive-members-delete-mistake.sql \
             -f supabase/sql/passive-members-storage.sql \
             -f supabase/tests/passive-members.sql \
             -f supabase/tests/passive-members-functional.sql \
             -f supabase/tests/passive-members-import-test.sql \
             -f supabase/tests/passive-members-joined-precision-test.sql \
             -f supabase/tests/passive-members-documents-test.sql \
+            -f supabase/tests/passive-members-delete-mistake-test.sql \
             -f supabase/tests/passive-members-transfer-test.sql \
             -f supabase/tests/passive-members-security-test.sql

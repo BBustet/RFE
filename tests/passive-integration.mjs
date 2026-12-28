@@ -52,10 +52,18 @@ for(const token of [anon,ordinary.token,board.token]){
 }
 const member=await expect(portal(board.token,"passive.saveMember",{first_name:"Synthetic",last_name:"Passive"}),200,"board create");
 assert.ok(member.ok&&member.id);
+const mistake=await expect(portal(board.token,"passive.saveMember",{first_name:"Synthetic",last_name:"Mistake"}),200,"create mistake");
+await expect(portal(board.token,"passive.deleteMistake",{member_id:mistake.id,confirmed:true,is_admin:true}),403,"board cannot delete");
+await expect(portal(admin.token,"passive.deleteMistake",{member_id:mistake.id}),400,"must confirm");
+const eligible=await expect(portal(admin.token,"passive.deleteMistakeCheck",{member_id:mistake.id}),200,"preview mistake");assert.equal(eligible.eligible,true);
+await expect(portal(admin.token,"passive.deleteMistake",{member_id:mistake.id,confirmed:true}),200,"admin deletes mistake");
+const remaining=await expect(portal(admin.token,"passive.list"),200,"list after mistake deletion");assert.equal(remaining.members.some(x=>x.id===mistake.id),false);
+
 const pdf=Buffer.from("%PDF-1.4\n% synthetic integration attachment\n%%EOF");
 await expect(portal(board.token,"passive.documentUpload",{member_id:member.id,name:"test.pdf",mime:"application/pdf",content:Buffer.from("not pdf").toString("base64")}),400,"reject wrong file signature");
 const doc=await expect(portal(board.token,"passive.documentUpload",{member_id:member.id,name:"test.pdf",mime:"application/pdf",content:pdf.toString("base64")}),200,"real Storage upload");
 assert.ok(doc.id);
+await expect(portal(admin.token,"passive.deleteMistake",{member_id:member.id,confirmed:true}),409,"document blocks deletion");
 const files=await expect(portal(admin.token,"passive.documentList",{member_id:member.id}),200,"admin document list");
 assert.equal(files.documents.length,1);assert.equal(files.documents[0].id,doc.id);
 const rawPath="/storage/v1/object/rfe-passive-documents/"+member.id+"/"+doc.id;
