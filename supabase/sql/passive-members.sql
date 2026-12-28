@@ -1,0 +1,132 @@
+-- Passive Mitglieder: separate module; no direct access from the browser.
+-- Apply before deploying the corresponding edge function. Existing tables are not changed.
+begin;
+create table public.rfe_passive_societies (
+ id uuid primary key default gen_random_uuid(),
+ name text not null check(length(btrim(name)) between 1 and 150),
+ archived boolean not null default false
+);
+create unique index rfe_passive_society_unique on public.rfe_passive_societies(lower(btrim(name)));
+create table public.rfe_passive_members (
+ id uuid primary key default gen_random_uuid(),
+ member_number bigint generated always as identity unique,
+ first_name text not null check(length(btrim(first_name)) between 1 and 100),
+ last_name text not null check(length(btrim(last_name)) between 1 and 100),
+ address text not null default '' check(length(address)<=250),
+ postal_code text not null default '' check(length(postal_code)<=20),
+ city text not null default '' check(length(city)<=100),
+ birthday date,
+ phone text not null default '' check(length(phone)<=80),
+ mobile text not null default '' check(length(mobile)<=80),
+ email text not null default '' check(length(email)<=254),
+ joined_date date,
+ society_id uuid references public.rfe_passive_societies(id),
+ society_other text not null default '' check(length(society_other)<=150),
+ annual_fee_cents integer not null default 2500 check(annual_fee_cents>0 and annual_fee_cents<=100000000),
+ membership_status text not null default 'passiv' check(membership_status in ('passiv','ausgetreten','verstorben')),
+ end_year integer check(end_year between 1900 and 9999),
+ end_month integer check(end_month between 1 and 12),
+ end_day integer check(end_day between 1 and 31),
+ notes text not null default '' check(length(notes)<=4000),
+ linked_account_id uuid unique references public.rfe_accounts(user_id) on delete set null,
+ created_at timestamptz not null default now(),
+ check(society_id is null or society_other=''),
+ check(end_month is null or end_year is not null),
+ check(end_day is null or end_month is not null),
+ check(case when end_day is not null then make_date(end_year,end_month,end_day) is not null else true end),
+ check(membership_status<>'passiv' or end_year is null),
+ check(birthday is null or joined_date is null or birthday<=joined_date),
+ check(end_year is null or joined_date is null or end_year>=extract(year from joined_date))
+);
+create index rfe_passive_members_sort on public.rfe_passive_members(lower(last_name),lower(first_name));
+create table public.rfe_passive_dues (
+ member_id uuid not null references public.rfe_passive_members(id),
+ year integer not null check(year between 1900 and 9999),
+ due_cents integer not null check(due_cents>0 and due_cents<=100000000),
+ created_at timestamptz not null default now(),
+ primary key(member_id,year)
+);
+create table public.rfe_passive_payments (
+ id uuid primary key default gen_random_uuid(),
+ member_id uuid not null,
+ year integer not null,
+ contribution_cents integer not null check(contribution_cents between 0 and 100000000),
+ donation_cents integer not null default 0 check(donation_cents between 0 and 100000000),
+ paid_on date,
+ method text not null default '' check(length(method)<=80),
+ notes text not null default '' check(length(notes)<=1000),
+ voided boolean not null default false,
+ created_at timestamptz not null default now(),
+ foreign key(member_id,year) references public.rfe_passive_dues(member_id,year),
+ check(contribution_cents+donation_cents>0)
+);
+create index rfe_passive_payments_due on public.rfe_passive_payments(member_id,year);
+create table public.rfe_passive_history (
+ id bigint generated always as identity primary key,
+ actor_id uuid,
+ entity text not null,
+ entity_id text not null,
+ operation text not null,
+ previous jsonb,
+ current_value jsonb,
+ occurred_at timestamptz not null default now()
+);
+create index rfe_passive_history_entity on public.rfe_passive_history(entity,entity_id,occurred_at);
+create table public.rfe_passive_preferences (
+ user_id uuid primary key references public.rfe_accounts(user_id) on delete cascade,
+ columns text[] not null default '{}'
+);
+-- The module uses the same service-only RPC architecture as the existing portal.
+do $$ declare t text; begin
+ foreach t in array array['rfe_passive_societies','rfe_passive_members','rfe_passive_dues','rfe_passive_payments','rfe_passive_history','rfe_passive_preferences'] loop
+  execute format('alter table public.%I enable row level security',t);
+  execute format('revoke all on table public.%I from public,anon,authenticated,service_role',t);
+  execute format('grant select,insert,update on table public.%I to service_role',t);
+ end loop;
+end $$;
+revoke insert,update on public.rfe_passive_history from service_role;
+grant insert on public.rfe_passive_history to service_role;
+revoke all on sequence public.rfe_passive_members_member_number_seq,public.rfe_passive_history_id_seq from public,anon,authenticated;
+grant usage on sequence public.rfe_passive_members_member_number_seq,public.rfe_passive_history_id_seq to service_role;
+-- Central server-side authorisation. Only the authenticated edge function supplies p_actor.
+create function public.rfe_passive_can_manage(p_actor uuid) returns boolean
+language sql stable security invoker set search_path='' as $$
+ select exists(select 1 from public.rfe_accounts a where a.user_id=p_actor and a.active and not a.must_change_password and (a.is_admin or 'vorstand'=any(a.roles)))
+$$;
+revoke all on function public.rfe_passive_can_manage(uuid) from public,anon,authenticated;
+grant execute on function public.rfe_passive_can_manage(uuid) to service_role;
+-- Idempotent current-year charges. Never infer historical dues from an absent payment.
+create function public.rfe_passive_ensure_current_dues() returns void
+language sql security invoker set search_path='' as $$
+ insert into public.rfe_passive_dues(member_id,year,due_cents)
+ select id,extract(year from (now() at time zone 'Europe/Berlin'))::int,annual_fee_cents
+ from public.rfe_passive_members
+ where membership_status='passiv' and (joined_date is null or joined_date<=(now() at time zone 'Europe/Berlin')::date)
+ on conflict(member_id,year) do nothing
+$$;
+revoke all on function public.rfe_passive_ensure_current_dues() from public,anon,authenticated;
+grant execute on function public.rfe_passive_ensure_current_dues() to service_role;
+-- Read API: one explicit entry point, authorisation checked before any data access.
+create function public.rfe_passive_api(p_actor uuid,p_action text,p_input jsonb) returns jsonb
+language plpgsql security invoker set search_path='' as $$
+declare result jsonb;
+begin
+ if not public.rfe_passive_can_manage(p_actor) then
+  return jsonb_build_object('error','Keine Berechtigung.','status',403);
+ end if;
+ if p_action='list' then
+  perform public.rfe_passive_ensure_current_dues();
+  select jsonb_build_object(
+   'members',coalesce((select jsonb_agg(to_jsonb(m) order by lower(m.last_name),lower(m.first_name)) from public.rfe_passive_members m),'[]'::jsonb),
+   'societies',coalesce((select jsonb_agg(to_jsonb(s) order by s.name) from public.rfe_passive_societies s),'[]'::jsonb),
+   'dues',coalesce((select jsonb_agg(to_jsonb(d)||jsonb_build_object('paid_cents',coalesce(p.paid,0),'donation_cents',coalesce(p.donated,0),'status',case when coalesce(p.paid,0)>=d.due_cents then 'bezahlt' else 'offen' end))
+      from public.rfe_passive_dues d left join (select member_id,year,sum(contribution_cents) paid,sum(donation_cents) donated from public.rfe_passive_payments where not voided group by member_id,year) p using(member_id,year)),'[]'::jsonb),
+   'columns',coalesce((select to_jsonb(columns) from public.rfe_passive_preferences where user_id=p_actor),'null'::jsonb)
+  ) into result;
+  return result;
+ end if;
+ return jsonb_build_object('error','Unbekannte Aktion.','status',400);
+end $$;
+revoke all on function public.rfe_passive_api(uuid,text,jsonb) from public,anon,authenticated;
+grant execute on function public.rfe_passive_api(uuid,text,jsonb) to service_role;
+commit;
