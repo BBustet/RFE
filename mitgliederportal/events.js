@@ -3,7 +3,7 @@
  const el=id=>document.getElementById(id);
  const kindLabels={probe:"Probe",auftritt:"Auftritt",veranstaltung:"Veranstaltung",sonstiges:"Sonstiges"};
  const groupLabels={vorstand:"Vorstand",aktiv:"Aktive Mitglieder",unterstuetzer:"Unterstützer"};
- const views=["dashboard","events","announcements","members","admin","password-area","more","notifications","attendance","inventory","year"];
+ const views=["dashboard","events","announcements","members","admin","password-area","more","notifications","attendance","inventory","year","passive"];
  let data={events:[],notices:[],overdue:[],pending_requests:[],can_manage:false},account=null,editId=null,calendarMode=false,month=null,selectedDay=null,epoch=0, previousView="dashboard",currentView="dashboard",reading=false;const openParticipation=new Set();
  function node(tag,text,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n}
  function button(text,handler,cls="secondary-button"){const n=node("button",text,cls);n.type="button";n.addEventListener("click",handler);return n}
@@ -17,6 +17,7 @@
  function setView(view,ownProfile=false){
   if(!account||account.must_change_password)return;
   if(view==="admin"&&!account.is_admin)return;
+  if(view==="passive"&&!account.is_admin&&!account.roles.includes("vorstand"))return;
   if(view==="attendance"&&!data.can_manage)return;
   if(!views.includes(view))return;
   if(view==="notifications"&&currentView!=="notifications")previousView=currentView;
@@ -24,13 +25,14 @@
   if(view!=="admin"&&!el("admin").hidden)leaveAdmin();
   for(const name of views)el(name).hidden=name!==view;
   el("member").hidden=view!=="dashboard";
-  for(const b of el("portal-nav").querySelectorAll("[data-view]")){if(b.dataset.view===view||(b.dataset.view==="more"&&["admin","password-area","inventory","year"].includes(view)))b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")}
+  for(const b of el("portal-nav").querySelectorAll("[data-view]")){if(b.dataset.view===view||(b.dataset.view==="more"&&["admin","password-area","inventory","year","passive"].includes(view)))b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")}
   if(view==="events"){renderEvents();load().catch(showError)}
   if(view==="attendance")window.rfeAttendance?.open();else window.rfeAttendance?.close();
   if(view!=="events"&&!el("event-editor").hidden)closeEditor();
   if(view==="announcements")window.rfeAnnouncements?.open();else window.rfeAnnouncements?.leave();
   if(view==="members")window.rfeMembers?.open(ownProfile);else window.rfeMembers?.close();
   if(view==="inventory")window.rfeInventory?.open();else window.rfeInventory?.close();
+  if(view==="passive")window.rfePassive?.open();else window.rfePassive?.close();
   if(view==="year")window.rfePlanning?.openYear();else window.rfePlanning?.closeYear();
   window.scrollTo({top:0,behavior:"instant"});
  }
@@ -272,8 +274,8 @@
  window.rfePlanner={
   refreshTasks:renderTasks,async refreshPlanningNotices(){const stamp=epoch;try{const result=await api("events.list");if(stamp===epoch&&account){data.notices=result.notices||[];renderNotifications()}}catch(err){if(stamp===epoch)showError(err)}},
   inventoryNoticesChanged:renderNotifications,
-  start(a){account=a;if(a.must_change_password)return;epoch++;previousView="dashboard";currentView="dashboard";reading=false;el("notification-bell").hidden=false;const [y,m]=localNow().split("-").map(Number);month=new Date(y,m-1,1);selectedDay=null;calendarMode=false;el("event-archive").open=false;el("portal-nav").hidden=false;el("nav-admin").hidden=!a.is_admin;el("more-admin").hidden=!a.is_admin;el("portal-shell").classList.add("wide");setView("dashboard");load().catch(showError);window.rfeAnnouncements?.start(a);window.rfeMembers?.start(a);window.rfePush?.start(a);window.rfeCalendar?.start();window.rfeAttendance?.start(a);window.rfeInventory?.start(a);window.rfePlanning?.start(a)},
-  stop(){window.rfePlanning?.stop();window.rfeInventory?.stop();window.rfeCalendar?.stop();window.rfeAttendance?.stop();window.rfePush?.stop();window.rfeMembers?.stop();window.rfeAnnouncements?.stop();epoch++;account=null;reading=false;el("notification-bell").hidden=true;el("notification-count").hidden=true;el("notification-count").textContent="0";el("notification-bell").setAttribute("aria-expanded","false");el("notification-bell").setAttribute("aria-label","Benachrichtigungen öffnen");el("dashboard-board").hidden=true;openParticipation.clear();data={events:[],notices:[],overdue:[],pending_requests:[],can_manage:false};closeEditor();for(const id of ["portal-nav","dashboard","events","announcements","members","more","notifications","attendance","inventory","year"])el(id).hidden=true;for(const id of ["next-event","event-results","event-past-results","dashboard-tasks","dashboard-board-tasks","notification-list","notification-summary","calendar-days"])el(id).replaceChildren()}
+  start(a){account=a;if(a.must_change_password)return;epoch++;previousView="dashboard";currentView="dashboard";reading=false;el("notification-bell").hidden=false;const [y,m]=localNow().split("-").map(Number);month=new Date(y,m-1,1);selectedDay=null;calendarMode=false;el("event-archive").open=false;el("portal-nav").hidden=false;el("nav-admin").hidden=!a.is_admin;el("more-admin").hidden=!a.is_admin;el("nav-passive").hidden=el("more-passive").hidden=!(a.is_admin||a.roles.includes("vorstand"));el("portal-shell").classList.add("wide");setView("dashboard");load().catch(showError);window.rfeAnnouncements?.start(a);window.rfeMembers?.start(a);window.rfePush?.start(a);window.rfeCalendar?.start();window.rfeAttendance?.start(a);window.rfeInventory?.start(a);window.rfePlanning?.start(a);window.rfePassive?.start(a)},
+  stop(){window.rfePassive?.stop();el("nav-passive").hidden=el("more-passive").hidden=true;window.rfePlanning?.stop();window.rfeInventory?.stop();window.rfeCalendar?.stop();window.rfeAttendance?.stop();window.rfePush?.stop();window.rfeMembers?.stop();window.rfeAnnouncements?.stop();epoch++;account=null;reading=false;el("notification-bell").hidden=true;el("notification-count").hidden=true;el("notification-count").textContent="0";el("notification-bell").setAttribute("aria-expanded","false");el("notification-bell").setAttribute("aria-label","Benachrichtigungen öffnen");el("dashboard-board").hidden=true;openParticipation.clear();data={events:[],notices:[],overdue:[],pending_requests:[],can_manage:false};closeEditor();for(const id of ["portal-nav","dashboard","events","announcements","members","more","notifications","attendance","inventory","year","passive"])el(id).hidden=true;for(const id of ["next-event","event-results","event-past-results","dashboard-tasks","dashboard-board-tasks","notification-list","notification-summary","calendar-days"])el(id).replaceChildren()}
  };
 })();
 
