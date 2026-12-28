@@ -1,0 +1,49 @@
+name: RFE Passive Database Check
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'supabase/sql/passive-members*.sql'
+      - 'supabase/tests/passive-members*.sql'
+      - '.github/workflows/passive-db-check.yml'
+  pull_request:
+    paths:
+      - 'supabase/sql/passive-members*.sql'
+      - 'supabase/tests/passive-members*.sql'
+      - '.github/workflows/passive-db-check.yml'
+permissions:
+  contents: read
+jobs:
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: local-test-only
+          POSTGRES_DB: rfe_synthetic
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Checkout exact commit
+        run: |
+          git init .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          git fetch --depth=1 origin "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+      - name: Verify schema and synthetic role and payment tests
+        env:
+          PGPASSWORD: local-test-only
+        run: |
+          psql -h localhost -U postgres -d rfe_synthetic -v ON_ERROR_STOP=1 \
+            -f supabase/tests/passive-members-fixture.sql \
+            -f supabase/sql/passive-members.sql \
+            -f supabase/sql/passive-members-write.sql \
+            -f supabase/tests/passive-members.sql \
+            -f supabase/tests/passive-members-functional.sql
