@@ -36,7 +36,7 @@ begin
  for p in select value from jsonb_array_elements(p_input->'periods') loop
   y:=(p->>'year')::int;fee:=coalesce((p->>'due_cents')::int,(info->>'annual_fee_cents')::int);paid:=coalesce((p->>'paid_cents')::int,0);donated:=coalesce((p->>'donation_cents')::int,0);
   if y is null or y<1900 or y>extract(year from today) or fee<=0 or fee>100000000 or paid<0 or paid>fee or donated<0 or (paid::bigint+donated::bigint)>100000000 or
-   (info->>'joined_date' is not null and y<extract(year from (info->>'joined_date')::date)) or (info->>'end_year' is not null and y>(info->>'end_year')::int) then
+   (not public.rfe_passive_year_possible(mid,y) and not exists(select 1 from public.rfe_passive_dues where member_id=mid and year=y)) then
    raise exception using errcode='P0001',message='Ungültige Angaben zum Beitragsjahr.';
   end if;
   select due_cents into existing_due from public.rfe_passive_dues where member_id=mid and year=y for update;

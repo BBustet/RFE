@@ -108,6 +108,10 @@ Deno.serve(async req=>{
   if(typeof input.action==="string"&&input.action.startsWith("passive.")){
    if(!me.is_admin&&!me.roles.includes("vorstand"))fail(403,"Keine Berechtigung.");
    const action=input.action.slice(8);
+   if(["toPassiveCandidates","toActiveCandidates","toPassivePreview","toPassive","toActive"].includes(action)){
+    const result=await call("/rest/v1/rpc/rfe_passive_transfer_api","POST",{p_actor:user.id,p_action:action,p_input:input});
+    if(result?.error)fail(Number(result.status)||400,String(result.error));return reply(result);
+   }
    if(action==="documentList")return reply(await passiveDoc(user.id,"list",{member_id:input.member_id}));
    if(action==="documentUpload"){
     const file=fileBytes(input);

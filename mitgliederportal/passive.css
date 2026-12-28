@@ -56,3 +56,9 @@
 .passive-import-card{margin-top:8px;overflow-wrap:anywhere}
 .passive-import-card details{margin-top:12px}
 #passive input[type=file]{padding:8px;max-width:100%;overflow:hidden}
+.passive-growth{display:grid;gap:8px;margin:12px 0}
+.passive-growth-row{display:grid;grid-template-columns:48px minmax(0,1fr) minmax(75px,auto);align-items:center;gap:8px;font-size:13px}
+.passive-growth-bar{display:flex;min-width:0;height:18px;border-radius:4px;overflow:hidden;background:var(--surface-soft)}
+.passive-growth-known{background:#386b9e}
+.passive-growth-unknown{background:repeating-linear-gradient(45deg,#a8b7c7,#a8b7c7 3px,#e6edf4 3px,#e6edf4 6px)}
+@media(max-width:480px){.passive-growth-row{grid-template-columns:48px minmax(0,1fr)}.passive-growth-row>span{grid-column:2}}

@@ -23,20 +23,20 @@ Stand: 28.12.2026. Abgestimmtes Modul im Mitgliederportal, später separat ausgl
 - [x] SQL-Schema und Rollen-/Zahlungslogik in temporärem PostgreSQL 17 mit synthetischen Konten ausgeführt; CI erfolgreich (Run 52334413834).
 - [ ] Ende-zu-Ende-Sitzungsprüfung gegen eine isolierte Supabase-Instanz; keine echten Mitgliedsdaten in Tests.
 - [x] Jahresanlage idempotent inklusive Systemprotokoll; Cron-SQL für tägliche Ausführung um 23:05 UTC (am Jahreswechsel 00:05 Berlin). Live-Cron noch nicht aktiviert.
-- [ ] Mitgliedschaftszeiträume und Statuswechsel zwischen aktiv/passiv sauber modellieren; vorhandene Konten niemals automatisch löschen. Vollständige historische Auswertungen und unbekannte Datumsgenauigkeit berücksichtigen.
+- [x] Passive Mitgliedschaftsphasen, Gesellschaftsverlauf und Wechsel aktiv/passiv mit verknüpftem Konto und unveränderter Mitgliedsnummer. Gewöhnliche Aktivkonten werden deaktiviert statt gelöscht; Vorstands-/Admin-/Mehrfachrollen sind geschützt. Bei fehlendem Zugang muss ein Administrator das aktive Konto zunächst anlegen.
 - [ ] Regeln für Korrekturen bei mehreren Zahlungen/Spenden, Beitragsänderungen, unbekannten historischen Jahren und Austritten prüfen; auditierbare, transaktionssichere Buchungen.
 - [x] Dokumentenverwaltung im Entwicklungszweig: eigener privater Bucket, rollenbeschränkte API, temporärer Download (60 Sekunden), Upload/Entfernen und Protokollierung. PDF/JPG/PNG/WebP, 5 MiB je Datei, 20 Dateien je Mitglied, 100 MiB insgesamt. Storage-Integration und Backup-Verfahren vor Live-Bereitstellung prüfen.
 - [x] Responsive UI integriert: Navigation, Dashboard, Mitgliederliste, Suche/Filter/Spalten, Stammdaten, Archiv, Zahlungserfassung und Korrekturen, Zahlungshistorie, Geburtstage, Gesellschaften, Grundstatistik. Synthetische Browser-Tests bei 320/390/768/1024/1440px erfolgreich (Run 52334124463).
 - [x] XLSX-Import mit Blatt-/Kopfzeilenauswahl, Spaltenzuordnung, Vorschau, manueller Duplikatentscheidung und historischen Beiträgen. Atomare Speicherung pro Zeile, bereits vorhandene abweichende Buchungen werden abgelehnt. Datenbanktest erfolgreich (Run 52339547760).
 - [x] XLSX- und PDF-Export für alle oder gefilterte Mitglieder sowie vorhandene Jahresstatistiken; browserseitige Dateiverarbeitung. Responsive- und Download-Tests erfolgreich (Run 52339864520).
-- [ ] Vollständige historische Statistiken und Wachstumsgrafik ergänzen.
+- [x] Historische Jahresstatistiken (Jahresendbestand, laufendes Jahr heutiger Stand, unklare Zeiträume separat), Gesellschaften und Wachstumsgrafik; Excel/PDF-Export, Mitgliedschaftsphasen im Mitgliederexport. Initialer Beginn aus Eintritt bei RFE, falls kein abweichender Beginn vorliegt; historische Gesellschaften nur soweit dokumentiert.
 - [ ] Sicherheitsaudit, Tests, Pull Request und Freigabe vor Zusammenführung/Deployment.
 
 ## Entwurfsentscheidungen
 Geldwerte in Eurocent (Integer), Jahresbeitrag je Mitglied und Jahr als eigener Datensatz. Teilzahlungen gelten bis zur vollständigen Deckung als offen; freiwillige Mehrbeträge separat. Keine künstliche Vervollständigung ungenauer Daten. Mitgliedsnummern fortlaufend datenbankseitig; Lücken sind zulässig. Keine echten Mitgliederdaten im Git-Repository.
 
 ## Reihenfolge
-1. SQL-Entwürfe prüfen: passive-members.sql, passive-members-write.sql, passive-members-import.sql, passive-members-documents.sql, passive-members-storage.sql, passive-members-cron.sql (letzte zwei nur Supabase).
+1. SQL-Entwürfe prüfen: passive-members.sql, passive-members-write.sql, passive-members-import.sql, passive-members-transfer.sql, passive-members-documents.sql, passive-members-storage.sql, passive-members-cron.sql (letzte zwei nur Supabase).
 2. Rollenzugriffe und fachliche Logik in isolierter Datenbank testen (supabase/tests/passive-members.sql). 
 3. UI integrieren, restliche Funktionen implementieren, anschließend responsive und Sicherheitstests.
 4. Erst dann Migration und Edge-Funktion bereitstellen, UI veröffentlichen.

@@ -16,7 +16,11 @@ begin
    if not found then return jsonb_build_object('error','Mitglied nicht gefunden.','status',404); end if;
   end if;
   st:=coalesce(p_input->>'membership_status','passiv');
+  if st='aktiv' or old_row->>'membership_status'='aktiv' then
+   return jsonb_build_object('error','Bitte den Mitgliedschaftswechsel verwenden.','status',409);
+  end if;
   if nullif(p_input->>'birthday','')::date>today or nullif(p_input->>'joined_date','')::date>today
+     or nullif(p_input->>'passive_start_date','')::date>today
      or nullif(p_input->>'end_year','')::int>extract(year from today) then
    return jsonb_build_object('error','Datum liegt in der Zukunft.','status',400);
   end if;
@@ -26,7 +30,7 @@ begin
   if length(btrim(coalesce(p_input->>'first_name','')))=0 or length(btrim(coalesce(p_input->>'last_name','')))=0 then
    return jsonb_build_object('error','Vor- und Nachname sind erforderlich.','status',400);
   end if;
-  insert into public.rfe_passive_members as target(id,first_name,last_name,address,postal_code,city,birthday,phone,mobile,email,joined_date,society_id,society_other,annual_fee_cents,membership_status,end_year,end_month,end_day,notes)
+  insert into public.rfe_passive_members as target(id,first_name,last_name,address,postal_code,city,birthday,phone,mobile,email,joined_date,society_id,society_other,annual_fee_cents,membership_status,end_year,end_month,end_day,notes,passive_start_date)
   values(coalesce(mid,gen_random_uuid()),btrim(p_input->>'first_name'),btrim(p_input->>'last_name'),
     btrim(coalesce(p_input->>'address','')),btrim(coalesce(p_input->>'postal_code','')),btrim(coalesce(p_input->>'city','')),
     nullif(p_input->>'birthday','')::date,btrim(coalesce(p_input->>'phone','')),btrim(coalesce(p_input->>'mobile','')),btrim(coalesce(p_input->>'email','')),
@@ -34,10 +38,11 @@ begin
     coalesce(nullif(p_input->>'annual_fee_cents','')::int,2500),st,
     case when st<>'passiv' then nullif(p_input->>'end_year','')::int end,
     case when st<>'passiv' then nullif(p_input->>'end_month','')::int end,
-    case when st<>'passiv' then nullif(p_input->>'end_day','')::int end,btrim(coalesce(p_input->>'notes','')))
+    case when st<>'passiv' then nullif(p_input->>'end_day','')::int end,btrim(coalesce(p_input->>'notes','')),nullif(p_input->>'passive_start_date','')::date)
   on conflict(id) do update set first_name=excluded.first_name,last_name=excluded.last_name,address=excluded.address,
     postal_code=excluded.postal_code,city=excluded.city,birthday=excluded.birthday,phone=excluded.phone,mobile=excluded.mobile,email=excluded.email,
     joined_date=excluded.joined_date,society_id=excluded.society_id,society_other=excluded.society_other,annual_fee_cents=excluded.annual_fee_cents,
+    passive_start_date=case when target.membership_status<>'passiv' and excluded.membership_status='passiv' then today when p_input ? 'passive_start_date' and (select count(*)=1 and bool_and(source='initial') from public.rfe_passive_periods where member_id=target.id) then excluded.passive_start_date else target.passive_start_date end,
     membership_status=excluded.membership_status,end_year=excluded.end_year,end_month=excluded.end_month,end_day=excluded.end_day,notes=excluded.notes
   returning to_jsonb(target),target.id into new_row,mid;
   perform public.rfe_passive_ensure_current_dues();
@@ -61,7 +66,7 @@ begin
   mid:=(p_input->>'member_id')::uuid;yr:=(p_input->>'year')::int;expected:=(p_input->>'due_cents')::int;
   select * into m from public.rfe_passive_members where id=mid for update;
   if not found then return jsonb_build_object('error','Mitglied nicht gefunden.','status',404); end if;
-  if yr>extract(year from today) or (m.joined_date is not null and yr<extract(year from m.joined_date)) then
+  if yr>extract(year from today) or (not public.rfe_passive_year_possible(mid,yr) and not exists(select 1 from public.rfe_passive_dues where member_id=mid and year=yr)) then
    return jsonb_build_object('error','Ungültiges Beitragsjahr.','status',400);
   end if;
   select to_jsonb(x) into old_row from public.rfe_passive_dues x where member_id=mid and year=yr for update;

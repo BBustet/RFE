@@ -4,7 +4,7 @@ begin;
 do $$
 declare t text; a text; mid uuid; s uuid; yr integer:=extract(year from (now() at time zone 'Europe/Berlin'))::int;
 begin
- foreach t in array array['rfe_passive_societies','rfe_passive_members','rfe_passive_dues','rfe_passive_payments','rfe_passive_history','rfe_passive_preferences'] loop
+ foreach t in array array['rfe_passive_societies','rfe_passive_members','rfe_passive_periods','rfe_passive_period_societies','rfe_passive_dues','rfe_passive_payments','rfe_passive_history','rfe_passive_preferences'] loop
   foreach a in array array['anon','authenticated'] loop
    if has_table_privilege(a,'public.'||t,'SELECT,INSERT,UPDATE,DELETE') then
     raise exception 'Unexpected client grant on % for %',t,a;
@@ -15,7 +15,7 @@ begin
   end if;
  end loop;
  foreach a in array array['anon','authenticated'] loop
-  if has_function_privilege(a,'public.rfe_passive_api(uuid,text,jsonb)','EXECUTE') or has_function_privilege(a,'public.rfe_passive_write_api(uuid,text,jsonb)','EXECUTE') or has_function_privilege(a,'public.rfe_passive_ensure_current_dues()','EXECUTE') then
+  if has_function_privilege(a,'public.rfe_passive_api(uuid,text,jsonb)','EXECUTE') or has_function_privilege(a,'public.rfe_passive_write_api(uuid,text,jsonb)','EXECUTE') or has_function_privilege(a,'public.rfe_passive_transfer_api(uuid,text,jsonb)','EXECUTE') or has_function_privilege(a,'public.rfe_passive_ensure_current_dues()','EXECUTE') then
    raise exception 'Unexpected RPC grant for %',a;
   end if;
  end loop;
@@ -32,3 +32,4 @@ begin
  if not exists(select 1 from public.rfe_passive_members where id=mid and end_month=1 and end_day is null) then raise exception 'Month-only end date lost'; end if;
 end $$;
 rollback;
+
