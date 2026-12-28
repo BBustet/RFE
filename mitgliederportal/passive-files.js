@@ -106,6 +106,6 @@
   for(const st of pages){const pn=objs.length+1; kids.push(pn+" 0 R");objs.push("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents "+(pn+1)+" 0 R >>","<< /Length "+st.length+" >>\nstream\n"+st+"endstream")}
   objs[1]="<< /Type /Pages /Kids ["+kids.join(" ")+"] /Count "+pages.length+" >>";let out="%PDF-1.4\n",offsets=[0];for(const [i,o] of objs.entries()){offsets.push(out.length);out+=(i+1)+" 0 obj\n"+o+"\nendobj\n"}const xx=out.length;out+="xref\n0 "+offsets.length+"\n0000000000 65535 f \n"+offsets.slice(1).map(x=>String(x).padStart(10,"0")+" 00000 n \n").join("")+"trailer\n<< /Size "+offsets.length+" /Root 1 0 R >>\nstartxref\n"+xx+"\n%%EOF\n";return new Blob([encode(out)],{type:"application/pdf"})
  }
- function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),5000)}
+ function download(blob,name){const url=globalThis.URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;a.click();setTimeout(()=>globalThis.URL.revokeObjectURL(url),5000)}
  window.rfePassiveFiles={readXlsx,xlsx,pdf,download}
 })();
