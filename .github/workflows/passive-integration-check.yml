@@ -33,8 +33,8 @@ jobs:
       - name: Install pinned Supabase CLI
         run: |
           mkdir -p "$RUNNER_TEMP/rfe-cli"
-          curl --fail --silent --show-error --location https://github.com/supabase/cli/releases/download/v3.8.0/supabase_3.8.0_linux_amd64.tar.gz -o "$RUNNER_TEMP/rfe-cli/cli.tar.gz"
-          echo "2400039a779e802bd6b347e153162b6bc22e9961d160e3fabe14d032a9dffc96  $RUNNER_TEMP/rfe-cli/cli.tar.gz" | sha256sum --check
+          curl --fail --silent --show-error --location https://github.com/supabase/cli/releases/download/v2.79.0/supabase_linux_amd64.tar.gz -o "$RUNNER_TEMP/rfe-cli/cli.tar.gz"
+          echo "624dc29c696345dcc4fbe5293925c10c163f99f2952adeaeae892200740a3a27  $RUNNER_TEMP/rfe-cli/cli.tar.gz" | sha256sum --check
           tar -xzf "$RUNNER_TEMP/rfe-cli/cli.tar.gz" -C "$RUNNER_TEMP/rfe-cli" supabase
           echo "$RUNNER_TEMP/rfe-cli" >> "$GITHUB_PATH"
       - name: Test edge authorization without network
@@ -51,6 +51,9 @@ jobs:
           # Never publish local service tokens or container logs.
           if ! supabase start > "$RUNNER_TEMP/rfe-supabase-start.log" 2>&1; then
             echo "Local Supabase startup failed. No live database was contacted."
+            for reason in "no space left" "rate limit" "network unreachable" "permission denied" "manifest unknown" "connection refused" "health check"; do
+              if grep -qi "$reason" "$RUNNER_TEMP/rfe-supabase-start.log"; then echo "Local diagnostic: $reason"; fi
+            done
             exit 1
           fi
           supabase status --help >/dev/null
@@ -71,7 +74,9 @@ jobs:
             -f supabase/sql/passive-members-transfer.sql \
             -f supabase/sql/passive-members-documents.sql \
             -f supabase/sql/passive-members-storage.sql \
+            -f supabase/sql/passive-members-cron.sql \
             -c "notify pgrst, 'reload schema';"
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -c "do \$\$ begin if not exists(select 1 from cron.job where jobname='rfe-passive-annual-dues' and schedule='5 23 * * *' and active) then raise exception 'Missing annual contribution cron job'; end if; end \$\$;"
           npx --yes --package=node@24.12.0 node --experimental-transform-types tests/passive-integration.mjs
       - name: Tear down disposable instance
         if: always()
