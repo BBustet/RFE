@@ -1,0 +1,84 @@
+name: RFE Passive Supabase Integration
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'supabase/sql/passive-members*.sql'
+      - 'supabase/tests/passive-members-integration-fixture.sql'
+      - 'supabase/functions/rfe-portal/index.ts'
+      - 'tests/passive-integration.mjs'
+      - 'tests/passive-edge-check.mjs'
+      - '.github/workflows/passive-integration-check.yml'
+  pull_request:
+    paths:
+      - 'supabase/sql/passive-members*.sql'
+      - 'supabase/tests/passive-members-integration-fixture.sql'
+      - 'supabase/functions/rfe-portal/index.ts'
+      - 'tests/passive-integration.mjs'
+      - 'tests/passive-edge-check.mjs'
+      - '.github/workflows/passive-integration-check.yml'
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - name: Checkout exact commit
+        run: |
+          git init .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          git fetch --depth=1 origin "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+      - name: Install pinned Supabase CLI
+        run: |
+          mkdir -p "$RUNNER_TEMP/rfe-cli"
+          curl --fail --silent --show-error --location https://github.com/supabase/cli/releases/download/v3.8.0/supabase_3.8.0_linux_amd64.tar.gz -o "$RUNNER_TEMP/rfe-cli/cli.tar.gz"
+          echo "2400039a779e802bd6b347e153162b6bc22e9961d160e3fabe14d032a9dffc96  $RUNNER_TEMP/rfe-cli/cli.tar.gz" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/rfe-cli/cli.tar.gz" -C "$RUNNER_TEMP/rfe-cli" supabase
+          echo "$RUNNER_TEMP/rfe-cli" >> "$GITHUB_PATH"
+      - name: Test edge authorization without network
+        run: npx --yes --package=node@24.12.0 node --experimental-transform-types tests/passive-edge-check.mjs
+      - name: Start isolated local Supabase (no remote project)
+        run: |
+          supabase --version
+          supabase init --help >/dev/null
+          supabase start --help >/dev/null
+          mkdir -p "$RUNNER_TEMP/rfe-integration"
+          cd "$RUNNER_TEMP/rfe-integration"
+          supabase init
+          sed -i -E 's/^major_version = [0-9]+/major_version = 17/' supabase/config.toml
+          # Never publish local service tokens or container logs.
+          if ! supabase start > "$RUNNER_TEMP/rfe-supabase-start.log" 2>&1; then
+            echo "Local Supabase startup failed. No live database was contacted."
+            exit 1
+          fi
+          supabase status --help >/dev/null
+          supabase status -o env > "$RUNNER_TEMP/rfe-supabase.env" 2>/dev/null
+      - name: Install test schema and verify actual Auth, REST and Storage integration
+        run: |
+          set -a
+          source "$RUNNER_TEMP/rfe-supabase.env"
+          set +a
+          # Refuse non-local endpoints and never print service credentials.
+          case "${DB_URL:-}" in postgresql://*@127.0.0.1:*|postgresql://*@localhost:*) ;; *) exit 1;; esac
+          case "${API_URL:-}" in http://127.0.0.1:*|http://localhost:*) ;; *) exit 1;; esac
+          psql "$DB_URL" -v ON_ERROR_STOP=1 \
+            -f supabase/tests/passive-members-integration-fixture.sql \
+            -f supabase/sql/passive-members.sql \
+            -f supabase/sql/passive-members-write.sql \
+            -f supabase/sql/passive-members-import.sql \
+            -f supabase/sql/passive-members-transfer.sql \
+            -f supabase/sql/passive-members-documents.sql \
+            -f supabase/sql/passive-members-storage.sql \
+            -c "notify pgrst, 'reload schema';"
+          npx --yes --package=node@24.12.0 node --experimental-transform-types tests/passive-integration.mjs
+      - name: Tear down disposable instance
+        if: always()
+        run: |
+          if [ -d "$RUNNER_TEMP/rfe-integration" ]; then
+            cd "$RUNNER_TEMP/rfe-integration"
+            supabase stop --help >/dev/null
+            supabase stop --no-backup >/dev/null 2>&1 || true
+          fi
+          rm -f "$RUNNER_TEMP/rfe-supabase.env" "$RUNNER_TEMP/rfe-supabase-start.log"

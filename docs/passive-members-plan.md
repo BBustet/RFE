@@ -41,3 +41,10 @@ Geldwerte in Eurocent (Integer), Jahresbeitrag je Mitglied und Jahr als eigener 
 3. UI integrieren, restliche Funktionen implementieren, anschließend responsive und Sicherheitstests.
 4. Erst dann Migration und Edge-Funktion bereitstellen, UI veröffentlichen.
 
+
+## Freigabeprüfung
+- Live-Vorprüfung (nur Metadaten, 28.12.2026): benötigte Konto-/Profilspalten, Service-Rollenrechte, Session-RPC und Storage-RLS vorhanden. Cron vorhanden und Zeitzone GMT; neue Tabellen und Bucket noch nicht produktiv.
+- Bestehende Supabase-Advisor-Hinweise: pg_net im public-Schema; Schutz vor bekannten kompromittierten Passwörtern deaktiviert. RLS ohne Client-Policies ist bei den service-only-Tabellen beabsichtigt. Keine Änderung der bestehenden Portal-Konfiguration bei dieser Prüfung.
+- Zusätzliche Tests: Edge-Code mit simuliertem Backend, echte Auth-/REST-/Storage-Integration in einem lokalen, kurzlebigen Supabase-Stack im CI; keinerlei echte Mitgliedsdaten.
+- Produktionsfreigabe erst nach bestandenen Prüfungen, vorhandener Datensicherung und ausdrücklicher Freigabe; keine neue Supabase-Cloud-Instanz ohne Abstimmung.
+- Deployment-Reihenfolge: Schema (Basis, Schreib-, Import-, Transfer-, Dokument-RPC, Storage), anschließend Cron; bestehende Edge-Version und Main-Commit als Rückfallstand sichern, neue Edge-Funktion bereitstellen (bisherige JWT-Konfiguration beibehalten, interne Sessionprüfung), Rechte/Storage/Cron prüfen; erst danach Frontend veröffentlichen. Bei Fehlern vor Veröffentlichung den bisherigen Edge-Code weiterverwenden; neue Tabellen/Dokumente niemals ungeprüft löschen. Nach Freigabe werden Datenbank- und Dokumentensicherungen getrennt geprüft, denn ein DB-Backup allein enthält nicht die Storage-Dateiinhalte.

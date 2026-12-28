@@ -53,4 +53,5 @@ jobs:
             -f supabase/tests/passive-members-functional.sql \
             -f supabase/tests/passive-members-import-test.sql \
             -f supabase/tests/passive-members-documents-test.sql \
-            -f supabase/tests/passive-members-transfer-test.sql
+            -f supabase/tests/passive-members-transfer-test.sql \
+            -f supabase/tests/passive-members-security-test.sql
