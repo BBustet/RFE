@@ -92,7 +92,12 @@ begin
   addr:=concat_ws(', ',nullif(m.address,''),nullif(concat_ws(' ',nullif(m.postal_code,''),nullif(m.city,'')),''));
   insert into public.rfe_member_profiles(user_id,phone,email,birth_date,address,joined_date)
    values(aid,coalesce(nullif(m.phone,''),m.mobile),m.email,m.birthday,addr,m.joined_date)
-   on conflict(user_id) do update set phone=excluded.phone,email=excluded.email,birth_date=excluded.birth_date,address=excluded.address,joined_date=excluded.joined_date;
+   on conflict(user_id) do update set
+    phone=coalesce(nullif(excluded.phone,''),rfe_member_profiles.phone),
+    email=coalesce(nullif(excluded.email,''),rfe_member_profiles.email),
+    birth_date=coalesce(excluded.birth_date,rfe_member_profiles.birth_date),
+    address=coalesce(nullif(excluded.address,''),rfe_member_profiles.address),
+    joined_date=coalesce(excluded.joined_date,rfe_member_profiles.joined_date);
  else return jsonb_build_object('error','Unbekannte Aktion.','status',400);
  end if;
  insert into public.rfe_passive_history(actor_id,entity,entity_id,operation,previous,current_value)

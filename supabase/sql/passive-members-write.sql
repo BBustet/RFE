@@ -21,7 +21,11 @@ begin
   end if;
   if nullif(p_input->>'birthday','')::date>today or nullif(p_input->>'joined_date','')::date>today
      or nullif(p_input->>'passive_start_date','')::date>today
-     or nullif(p_input->>'end_year','')::int>extract(year from today) then
+     or nullif(p_input->>'end_year','')::int>extract(year from today)
+     or (st<>'passiv' and nullif(p_input->>'end_year','')::int=extract(year from today)
+        and nullif(p_input->>'end_month','')::int>extract(month from today))
+     or (st<>'passiv' and nullif(p_input->>'end_day','')::int is not null
+        and make_date((p_input->>'end_year')::int,(p_input->>'end_month')::int,(p_input->>'end_day')::int)>today) then
    return jsonb_build_object('error','Datum liegt in der Zukunft.','status',400);
   end if;
   if coalesce(p_input->>'email','')<>'' and (p_input->>'email') !~ '^[^[:space:]@]+@[^[:space:]@]+[.][^[:space:]@]+$' then
