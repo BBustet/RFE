@@ -96,6 +96,16 @@ Deno.serve(async req=>{
    const result=await call("/rest/v1/rpc/rfe_inventory_api","POST",{p_actor:user.id,p_action:input.action.slice(10),p_input:input});
    if(result?.error)fail(Number(result.status)||400,String(result.error));return reply(result);
   }
+  // Passive members are isolated from the active member directory.
+  if(typeof input.action==="string"&&input.action.startsWith("passive.")){
+   if(!me.is_admin&&!me.roles.includes("vorstand"))fail(403,"Keine Berechtigung.");
+   const action=input.action.slice(8);
+   const writes=["saveMember","saveSociety","saveDue","savePayment","voidPayment","preferences","history"];
+   if(action!=="list"&&!writes.includes(action))fail(400,"Unbekannte Aktion.");
+   const rpc=action==="list"?"rfe_passive_api":"rfe_passive_write_api";
+   const result=await call("/rest/v1/rpc/"+rpc,"POST",{p_actor:user.id,p_action:action,p_input:input});
+   if(result?.error)fail(Number(result.status)||400,String(result.error));return reply(result);
+  }
   if(typeof input.action==="string"&&input.action.startsWith("members.")){
    const result=await call("/rest/v1/rpc/rfe_members_api","POST",{p_actor:user.id,p_action:input.action.slice(8),p_input:input});
    if(result?.error)fail(Number(result.status)||400,String(result.error));return reply(result);
