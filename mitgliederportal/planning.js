@@ -4,7 +4,7 @@
 const el=id=>document.getElementById(id);
 const n=(tag,text,cls)=>{const a=document.createElement(tag);if(text!==undefined)a.textContent=text;if(cls)a.className=cls;return a};
 const b=(text,fn,cls="secondary-button")=>{const a=n("button",text,cls);a.type="button";a.addEventListener("click",fn);return a};
-const types=["Fanfare","kleines Horn","großes Horn","Lanze","Marschtrommel","Snare","Trompete","Posaune"];
+const types=["Fanfare + Horn","Lanze","Marschtrommel","Snare","Trompete","Posaune"];
 const kinds={probe:"Proben",auftritt:"Auftritte",veranstaltung:"Veranstaltungen",sonstiges:"Sonstige Termine"};
 const answers={yes:"Zusage",maybe:"Vielleicht",no:"Absage",open:"Offen"};
 const months=["Jan","Feb","Mär","Apr","Mai","Jun","Jul","Aug","Sep","Okt","Nov","Dez"];

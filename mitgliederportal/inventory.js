@@ -2,7 +2,7 @@
 (()=>{
 "use strict";
 const el=id=>document.getElementById(id);
-const types=["Fanfare","kleines Horn","großes Horn","Lanze","Marschtrommel","Snare","Trompete","Posaune"];
+const types=["Fanfare + Horn","Lanze","Marschtrommel","Snare","Trompete","Posaune"];
 const uniformTypes=["Krawatte","Emblem","Schulterstücke","Uniformjacke (alt)","Uniformjacke (neu)","Winterjacke"];
 const states={good:"Einwandfrei",damaged:"Beschädigt, aber nutzbar",broken:"Nicht nutzbar",repair:"In Reparatur"};
 const stateOptions=(uniform=false)=>Object.entries({...states,damaged:uniform?"Beschädigt, aber tragbar":"Beschädigt, aber spielbar",broken:uniform?"Nicht tragbar":"Defekt / nicht spielbar"});
